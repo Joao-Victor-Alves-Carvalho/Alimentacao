@@ -145,7 +145,9 @@ function passoMax(al) {
   const kcalPorPasso = ((al.n.kcal || 0) * gramasDe(al, passo)) / 100;
   const porKcal = kcalPorPasso > 0 ? Math.floor(MAX_KCAL_SUGESTAO / kcalPorPasso) * passo : Infinity;
   const porPeso = al.medida ? Math.min(8, Math.floor(MAX_GRAMAS_SUGESTAO / al.medida.gramas)) : MAX_GRAMAS_SUGESTAO;
-  return { passo, max: Math.max(0, Math.min(porKcal, porPeso)) };
+  // Suplementos têm limite por dia (ex.: 1 cápsula de multivitamínico).
+  const porDia = al.maxDia > 0 ? al.maxDia : Infinity;
+  return { passo, max: Math.max(0, Math.min(porKcal, porPeso, porDia)) };
 }
 
 // Melhor alimento do cardápio para fechar um nutriente: maior densidade por caloria

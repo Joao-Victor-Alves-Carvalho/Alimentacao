@@ -118,3 +118,16 @@ test('ômega-3 e creatina: metas e sugestões com peixe ou suplemento', () => {
   assert.equal(cr.alimento.id, 'creatina');
   assert.equal(cr.qtd, 1);
 });
+
+test('suplementos: sugestão respeita o máximo por dia', () => {
+  const multi = cat['multivitaminico-growth'];
+  const omega = cat['omega3-growth'];
+  assert.equal(multi.maxDia, 1);
+  assert.equal(omega.maxDia, 2);
+  // Pedir muita vitamina C só com o multivitamínico: no máximo 1 cápsula, parcial.
+  const s = sugerirPara({ k: 'vitC', meta: 90, falta: 90 }, [multi]);
+  assert.equal(s.qtd, 1);
+  assert.ok(s.parcial);
+  // 1 cápsula de ômega-3 Growth = 0,7 g de EPA + DHA.
+  assert.ok(Math.abs(omega.n.epadha * gramasDe(omega, 1) / 100 - 0.7) < 1e-6);
+});
