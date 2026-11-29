@@ -22,6 +22,8 @@ Brasil.
    `id` (minúsculo, com hífens, único), `nome`, `medida` (`{"nome","plural","gramas"}`
    para medida caseira, ou `null` para gramas), `lista` (`true` para aparecer na
    lista rápida) e `n` com **todas** as chaves de `js/nutrientes.js` (`CHAVES`).
+   Suplementos levam também `maxDia` (máximo de unidades por dia que as sugestões
+   podem indicar, ex.: 1 cápsula de multivitamínico).
 2. Valores por 100 g do alimento **no estado em que é comido** (cozido, grelhado…).
    Fontes: TACO (Unicamp) e USDA FoodData Central; aminoácidos e vitaminas que a
    TACO não traz vêm da USDA. Aminoácidos em gramas; `metcys` = metionina +
