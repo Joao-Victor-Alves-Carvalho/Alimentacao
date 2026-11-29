@@ -2,7 +2,23 @@
 import { MICROS, AMINOACIDOS, CHAVES, IDEIAS, CEREBRO } from './nutrientes.js';
 
 export const FATOR_ROTINA = { sentado: 1.3, empe: 1.45, bracal: 1.6 };
-export const AJUSTE_OBJETIVO = { perder: 0.85, manter: 1, ganhar: 1.1 };
+// Fase da dieta. As chaves antigas (perder/manter/ganhar) continuam valendo.
+// Proteína em g/kg (treino/comum): mais alta no déficit para preservar músculo;
+// no bulking um pouco menor, liberando calorias para o carboidrato do treino.
+export const OBJETIVOS = {
+  perder: { nome: 'Déficit', kcal: 0.8, protTreino: 2.2, protComum: 2.0, gord: 0.8,
+    resumo: 'Calorias 20% abaixo da manutenção; proteína mais alta para preservar músculo.' },
+  manter: { nome: 'Manutenção', kcal: 1, protTreino: 2.0, protComum: 1.8, gord: 0.9,
+    resumo: 'Calorias para manter o peso.' },
+  ganhar: { nome: 'Bulking', kcal: 1.1, protTreino: 1.8, protComum: 1.6, gord: 1.0,
+    resumo: 'Calorias 10% acima da manutenção, para ganhar massa com pouca gordura.' },
+};
+export const AJUSTE_OBJETIVO = Object.fromEntries(Object.entries(OBJETIVOS).map(([k, v]) => [k, v.kcal]));
+
+// Cada dia guarda a fase em que foi registrado; sem isso, vale a do perfil.
+export function perfilDoDia(perfil, dia) {
+  return dia?.objetivo ? { ...perfil, objetivo: dia.objetivo } : perfil;
+}
 export const EXTRA_TREINO = 0.25;
 
 // Ingestão diária recomendada (IOM/DRI) por sexo e idade. Sódio: limite da OMS.
@@ -66,15 +82,17 @@ export function kcalExercicio(perfil, treino) {
 
 // Mifflin-St Jeor. No dia de treino: com detalhes (modalidade, minutos,
 // intensidade) soma o gasto estimado do exercício; sem detalhes, sobe o fator.
+// A fase (déficit, manutenção, bulking) ajusta calorias, proteína e gordura.
 export function calcularMetas(perfil, tipo, treino = null) {
   const { peso, altura, idade, sexo, rotina, objetivo } = perfil;
   const tmb = 10 * peso + 6.25 * altura - 5 * idade + (sexo === 'F' ? -161 : 5);
   const base = FATOR_ROTINA[rotina] ?? FATOR_ROTINA.sentado;
   const exercicio = tipo === 'treino' ? kcalExercicio(perfil, treino) : 0;
   const fator = tipo === 'treino' && exercicio === 0 ? base + EXTRA_TREINO : base;
-  const kcal = (tmb * fator + exercicio) * (AJUSTE_OBJETIVO[objetivo] ?? 1);
-  const prot = peso * (tipo === 'treino' ? 2.0 : 1.8);
-  const gord = peso * 0.9;
+  const fase = OBJETIVOS[objetivo] ?? OBJETIVOS.manter;
+  const kcal = (tmb * fator + exercicio) * fase.kcal;
+  const prot = peso * (tipo === 'treino' ? fase.protTreino : fase.protComum);
+  const gord = peso * fase.gord;
   const carb = Math.max(0, (kcal - prot * 4 - gord * 9) / 4);
   const metas = { tmb, kcal, exercicio, prot, carb, gord, ...metasMicros(perfil, kcal) };
   for (const a of AMINOACIDOS) metas[a.k] = (a.mgPorKg * peso) / 1000;
@@ -126,7 +144,7 @@ export function contarNaMeta(tot, metas) {
 
 export function resumoDia(dia, catalogo, perfil) {
   const tot = somarDia(dia, catalogo);
-  const metas = calcularMetas(perfil, dia.tipo, dia.treino);
+  const metas = calcularMetas(perfilDoDia(perfil, dia), dia.tipo, dia.treino);
   return {
     tot,
     metas,

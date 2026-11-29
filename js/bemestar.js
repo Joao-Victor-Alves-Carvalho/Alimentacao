@@ -2,7 +2,7 @@
 // Funções puras (sem DOM, sem armazenamento), testadas em tests/bemestar.test.mjs.
 import { MICROS, AMINOACIDOS, CEREBRO, IDEIAS } from './nutrientes.js';
 import {
-  calcularMetas, somarDia, metaAgua, avaliarCafeina, energiaInstavel, sugerirPara, kcalExercicio,
+  calcularMetas, perfilDoDia, somarDia, metaAgua, avaliarCafeina, energiaInstavel, sugerirPara, kcalExercicio,
 } from './calculos.js';
 import { somarDias, dataDeChave } from './armazenamento.js';
 
@@ -92,7 +92,7 @@ export function relatorioSemana({ dias = {}, catalogo, perfil, alimentos = [], e
     if (avaliarCafeina(d.cafeina ?? [], ateHora).tardias.length) cafeinaTardia += 1;
     if (!temRegistro(d)) continue;
     const tot = somarDia(d, catalogo);
-    const metas = calcularMetas(perfil, d.tipo, d.treino);
+    const metas = calcularMetas(perfilDoDia(perfil, d), d.tipo, d.treino);
     if (energiaInstavel(tot)) energiaRuim += 1;
     registrados.push({
       kcal: tot.kcal / metas.kcal,

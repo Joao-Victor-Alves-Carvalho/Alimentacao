@@ -297,3 +297,10 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); 
 .check input { width: 20px; height: 20px; accent-color: var(--acento); }
 .refeicao { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--borda); }
 .refeicao:last-child { border-bottom: 0; padding-bottom: 0; }
+
+/* Fase da dieta */
+.seg-3 { grid-template-columns: repeat(3, 1fr); }
+.fase-resumo { margin-top: -8px; }
+.tabela-fases td { padding: 6px 4px; font-size: 12px; text-align: left !important; color: var(--suave-2); }
+.tabela-fases tr:first-child td { font-weight: 600; color: var(--suave); }
+.tabela-fases .fase-atual td { color: var(--acento); font-weight: 700; }
