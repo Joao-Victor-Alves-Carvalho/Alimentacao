@@ -1,5 +1,5 @@
 {
-  "versao": 8,
+  "versao": 9,
   "observacao": "Valores por 100 g (ou 100 ml), aproximados a partir da TACO (Unicamp) e da USDA FoodData Central. Suplementos (whey, ômega-3, creatina, vitamina D) variam por marca: confira o rótulo.",
   "alimentos": [
     {"id": "ovo", "nome": "Ovo cozido", "medida": {"nome": "unid.", "plural": "unid.", "gramas": 50}, "lista": true,
@@ -99,6 +99,10 @@
     {"id": "multivitaminico-growth", "nome": "Multivitamínico Growth", "medida": {"nome": "cápsula", "plural": "cápsulas", "gramas": 0.815}, "lista": true, "maxDia": 1,
       "n": {"kcal": 0, "prot": 0, "carb": 0, "acucar": 0, "gord": 0, "fibra": 0, "ca": 0, "fe": 1717.7914, "mg": 10674.8466, "fosf": 0, "k": 0, "na": 0, "zn": 858.8957, "cu": 110.4294, "mn": 196.319, "se": 4171.7791, "vitA": 73619.6319, "vitC": 5521.4724, "vitD": 613.4969, "vitE": 1226.9939, "vitK": 7975.4601, "b1": 147.2393, "b2": 159.5092, "b3": 1963.1902, "b5": 613.4969, "b6": 159.5092, "b9": 29447.8528, "b12": 294.4785, "his": 0, "ile": 0, "leu": 0, "lys": 0, "metcys": 0, "phetyr": 0, "thr": 0, "trp": 0, "val": 0, "epadha": 0, "ala": 0, "colina": 0, "creatina": 0}},
     {"id": "zma", "nome": "ZMA", "medida": {"nome": "cápsula", "plural": "cápsulas", "gramas": 0.615}, "lista": true, "maxDia": 2,
-      "n": {"kcal": 0, "prot": 0, "carb": 0, "acucar": 0, "gord": 0, "fibra": 0, "ca": 0, "fe": 0, "mg": 21138.2114, "fosf": 0, "k": 0, "na": 0, "zn": 569.1057, "cu": 0, "mn": 0, "se": 0, "vitA": 0, "vitC": 0, "vitD": 0, "vitE": 0, "vitK": 0, "b1": 0, "b2": 0, "b3": 0, "b5": 0, "b6": 105.6911, "b9": 0, "b12": 0, "his": 0, "ile": 0, "leu": 0, "lys": 0, "metcys": 0, "phetyr": 0, "thr": 0, "trp": 0, "val": 0, "epadha": 0, "ala": 0, "colina": 0, "creatina": 0}}
+      "n": {"kcal": 0, "prot": 0, "carb": 0, "acucar": 0, "gord": 0, "fibra": 0, "ca": 0, "fe": 0, "mg": 21138.2114, "fosf": 0, "k": 0, "na": 0, "zn": 569.1057, "cu": 0, "mn": 0, "se": 0, "vitA": 0, "vitC": 0, "vitD": 0, "vitE": 0, "vitK": 0, "b1": 0, "b2": 0, "b3": 0, "b5": 0, "b6": 105.6911, "b9": 0, "b12": 0, "his": 0, "ile": 0, "leu": 0, "lys": 0, "metcys": 0, "phetyr": 0, "thr": 0, "trp": 0, "val": 0, "epadha": 0, "ala": 0, "colina": 0, "creatina": 0}},
+    {"id": "toddy", "nome": "Toddy Original (achocolatado)", "medida": {"nome": "colher de sopa", "plural": "colheres de sopa", "gramas": 10}, "lista": true,
+      "n": {"kcal": 375, "prot": 1.5, "carb": 90, "acucar": 85, "gord": 1.0, "fibra": 0, "ca": 1350, "fe": 0, "mg": 0, "fosf": 0, "k": 0, "na": 140, "zn": 0, "cu": 0, "mn": 0, "se": 0, "vitA": 0, "vitC": 0, "vitD": 0, "vitE": 0, "vitK": 0, "b1": 0.9, "b2": 0, "b3": 0, "b5": 0, "b6": 1.0, "b9": 0, "b12": 0, "his": 0.03, "ile": 0.05, "leu": 0.08, "lys": 0.06, "metcys": 0.04, "phetyr": 0.1, "thr": 0.05, "trp": 0.02, "val": 0.07, "epadha": 0, "ala": 0, "colina": 0, "creatina": 0}},
+    {"id": "nescau", "nome": "Nescau (achocolatado)", "medida": {"nome": "colher de sopa", "plural": "colheres de sopa", "gramas": 10}, "lista": true,
+      "n": {"kcal": 380, "prot": 3.0, "carb": 85, "acucar": 75, "gord": 2.0, "fibra": 4.5, "ca": 2100, "fe": 13.5, "mg": 0, "fosf": 0, "k": 0, "na": 50, "zn": 0, "cu": 0, "mn": 0, "se": 0, "vitA": 760, "vitC": 95, "vitD": 14.5, "vitE": 0, "vitK": 0, "b1": 0, "b2": 1.15, "b3": 15, "b5": 0, "b6": 1.25, "b9": 0, "b12": 2.25, "his": 0.06, "ile": 0.1, "leu": 0.16, "lys": 0.12, "metcys": 0.08, "phetyr": 0.2, "thr": 0.1, "trp": 0.04, "val": 0.14, "epadha": 0, "ala": 0, "colina": 0, "creatina": 0}}
   ]
 }
