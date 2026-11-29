@@ -19,7 +19,8 @@ Brasil.
 ## Cadastrar um alimento (pedido comum do João)
 
 1. Adicione um objeto em `data/alimentos.json` → `alimentos`:
-   `id` (minúsculo, com hífens, único), `nome`, `medida` (`{"nome","plural","gramas"}`
+   `id` (minúsculo, com hífens, único), `nome`, `categoria` (um dos ids de
+   `CATEGORIAS` em `js/nutrientes.js`, ex.: `carnes`, `hortalicas`), `medida` (`{"nome","plural","gramas"}`
    para medida caseira, ou `null` para gramas), `lista` (`true` para aparecer na
    lista rápida) e `n` com **todas** as chaves de `js/nutrientes.js` (`CHAVES`).
    Suplementos levam também `maxDia` (máximo de unidades por dia que as sugestões

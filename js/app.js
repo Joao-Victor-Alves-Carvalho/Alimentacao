@@ -1,5 +1,5 @@
 // Interface do app. Renderiza as telas com HTML simples e delega os eventos.
-import { MACROS, FIBRA, VITAMINAS, MINERAIS, OUTROS, AMINOACIDOS, TODOS, CEREBRO, CAFEINA } from './nutrientes.js';
+import { MACROS, FIBRA, VITAMINAS, MINERAIS, OUTROS, AMINOACIDOS, TODOS, CEREBRO, CAFEINA, CATEGORIAS } from './nutrientes.js';
 import {
   calcularMetas, somarDia, status, contarNaMeta, sugestoes, gramasDe, resumoDia,
   metaAgua, avaliarCafeina, energiaInstavel, LIMITE_CAFEINA, TREINOS, INTENSIDADES,
@@ -65,6 +65,24 @@ function mudarFase(v) {
 }
 const prioridade = () => nutrientesPrioritarios(est.exames ?? []);
 
+// ---------- categorias ----------
+function categoriaDe(a) {
+  const c = a.categoria ?? catalogo()[a.id]?.categoria;
+  return CATEGORIAS.some((x) => x.id === c) ? c : 'outros';
+}
+function agrupar(lista) {
+  const grupos = new Map(CATEGORIAS.map((c) => [c.id, []]));
+  for (const a of lista) grupos.get(categoriaDe(a)).push(a);
+  return CATEGORIAS.filter((c) => grupos.get(c.id).length).map((c) => ({ ...c, itens: grupos.get(c.id) }));
+}
+// Seções recolhíveis; o estado fica salvo (chave com prefixo da tela: "hoje:" ou "alim:").
+const fechada = (chave) => (est.categoriasFechadas ?? []).includes(chave);
+function cabecalhoCategoria(chave, nome, info) {
+  const f = fechada(chave);
+  return `<button class="cat-cab" data-acao="categoria" data-cat="${esc(chave)}" aria-expanded="${!f}">
+    <span class="cat-nome">${esc(nome)}</span><span class="suave">${esc(info)}</span>${icone(f ? ICONES.dir : ICONES.baixo, 18)}</button>`;
+}
+
 function nomeMedida(a, q) { return q === 1 ? a.medida.nome : a.medida.plural; }
 function qtdTxt(a, q) {
   const nome = a.nome.charAt(0).toLowerCase() + a.nome.slice(1);
@@ -100,6 +118,7 @@ const ICONES = {
   perfil: 'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
   esq: 'M15 6l-6 6 6 6',
   dir: 'M9 6l6 6-6 6',
+  baixo: 'M6 9l6 6 6-6',
 };
 const icone = (d, t = 20) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
@@ -257,10 +276,12 @@ function blocoRefeicoes(dia) {
   } else if (ids.length) {
     corpo = '<button class="btn btn-contorno" data-acao="refeicao-salvar">Salvar o que marquei como refeição</button>';
   }
-  return `<div class="titulo-secao"><h2>Refeições salvas</h2><span class="suave">um toque marca tudo</span></div>
-    ${refs.length ? `<div class="pills">${refs.map((r) => `<button class="pill" data-acao="usar-refeicao" data-id="${esc(r.id)}">+ ${esc(r.nome)}</button>`).join('')}</div>`
+  const chave = 'hoje:refeicoes';
+  return `<section class="categoria">
+    ${cabecalhoCategoria(chave, 'Refeições', refs.length ? `${refs.length} salva${refs.length > 1 ? 's' : ''} · um toque marca tudo` : 'nenhuma salva')}
+    ${fechada(chave) ? '' : `${refs.length ? `<div class="pills">${refs.map((r) => `<button class="pill" data-acao="usar-refeicao" data-id="${esc(r.id)}">+ ${esc(r.nome)}</button>`).join('')}</div>`
       : '<p class="suave">Marque o que comeu numa refeição e salve para repetir com um toque.</p>'}
-    ${corpo}`;
+    ${corpo}`}</section>`;
 }
 
 function textoAjuste(a, r) {
@@ -380,7 +401,7 @@ function telaHoje() {
   const lista = ativos().filter((a) => naLista(a) || ids.has(a.id));
   for (const id of ids) if (!lista.some((a) => a.id === id) && alimentoDoDia(dia, id)) lista.push(alimentoDoDia(dia, id));
 
-  const linhas = lista.map((a) => {
+  const linhaItem = (a) => {
     const q = Number(dia.itens?.[a.id]) || 0;
     const p = porcaoInfo(a);
     const unidade = a.medida ? a.medida.nome : 'gramas';
@@ -394,6 +415,13 @@ function telaHoje() {
           ${a.medida ? `<span class="qtd-g">= ${fmt(gramasDe(a, q))} g</span>` : ''}</label>
         <button class="passo passo-mais" data-acao="mais" data-id="${esc(a.id)}" aria-label="Mais ${esc(a.nome)}">+</button>
       </div></div>`;
+  };
+  const grupos = agrupar(lista).map((g) => {
+    const chave = `hoje:${g.id}`;
+    const marcados = g.itens.filter((a) => (Number(dia.itens?.[a.id]) || 0) > 0).length;
+    return `<section class="categoria">
+      ${cabecalhoCategoria(chave, g.nome, marcados ? `${marcados} marcado${marcados > 1 ? 's' : ''}` : `${g.itens.length} ite${g.itens.length > 1 ? 'ns' : 'm'}`)}
+      ${fechada(chave) ? '' : `<div class="lista">${g.itens.map(linhaItem).join('')}</div>`}</section>`;
   }).join('');
 
   return `<div class="tela">
@@ -430,9 +458,9 @@ function telaHoje() {
         <span class="suave">Aminoácidos essenciais: ${c.aminos} de ${c.aminosTotal} na meta</span></span>
       <span class="acento">Ver tudo ${icone(ICONES.dir, 18)}</span>
     </button>
-    ${blocoRefeicoes(dia)}
     <div class="titulo-secao"><h2>O que comi</h2><span class="suave">toque em + ou digite</span></div>
-    <div class="lista">${linhas || '<p class="vazio">Sua lista rápida está vazia. Coloque alimentos nela pela aba Alimentos.</p>'}</div>
+    ${blocoRefeicoes(dia)}
+    ${grupos || '<p class="vazio">Sua lista rápida está vazia. Coloque alimentos nela pela aba Alimentos.</p>'}
     <button class="btn btn-contorno btn-largo" data-acao="alternar-analise" aria-expanded="${ui.analiseAberta}">
       ${ui.analiseAberta ? 'Ocultar análise completa' : 'Mostrar análise completa'}</button>
     ${ui.analiseAberta ? `<div class="pilha">${gruposAnalise(tot, metas)}</div>` : ''}
@@ -572,6 +600,7 @@ function formulario() {
       <label class="campo"><span>Medida caseira (opcional)</span><input type="text" name="medida" placeholder="Ex.: colher"></label>
       <label class="campo"><span>Gramas por medida</span><input type="text" inputmode="decimal" name="gramas" placeholder="Ex.: 25"></label>
     </div>
+    <label class="campo"><span>Categoria</span><select name="categoria">${CATEGORIAS.map((c) => `<option value="${c.id}"${c.id === 'outros' ? ' selected' : ''}>${c.nome}</option>`).join('')}</select></label>
     <p class="suave">Valores por 100 g, como na tabela do rótulo (se o rótulo for por porção, faça a conta para 100 g).</p>
     <div class="grade-2">${basicos.map((k) => campo(TODOS.find((n) => n.k === k))).join('')}</div>
     <details><summary>Mais nutrientes (opcional)</summary><div class="grade-2">${extras.map(campo).join('')}</div></details>
@@ -581,7 +610,7 @@ function formulario() {
 }
 
 function telaAlimentos() {
-  const lista = ativos().map((a) => {
+  const cartaoAlimento = (a) => {
     const p = porcaoInfo(a);
     const on = naLista(a);
     const meu = a.id.startsWith('meu-');
@@ -600,6 +629,13 @@ function telaAlimentos() {
         <button class="pill" data-acao="lista-toggle" data-id="${esc(a.id)}" aria-pressed="${on}">${on ? 'Na lista rápida' : 'Fora da lista'}</button>
         <button class="btn btn-texto-perigo" data-acao="pedir-apagar" data-id="${esc(a.id)}">Apagar</button></div>
     </div>`;
+  };
+  const grupos = agrupar(ativos()).map((g) => {
+    const chave = `alim:${g.id}`;
+    const naListaN = g.itens.filter(naLista).length;
+    return `<section class="categoria">
+      ${cabecalhoCategoria(chave, g.nome, `${g.itens.length} · ${naListaN} na lista rápida`)}
+      ${fechada(chave) ? '' : `<div class="lista">${g.itens.map(cartaoAlimento).join('')}</div>`}</section>`;
   }).join('');
   const temPadraoRemovido = est.removidos.some((id) => padrao.some((a) => a.id === id));
 
@@ -611,7 +647,9 @@ function telaAlimentos() {
       ${ui.form ? '' : '<button class="btn btn-contorno" data-acao="form-abrir">+ Cadastrar manualmente</button>'}
     </section>
     ${ui.form ? formulario() : ''}
-    ${(est.refeicoes ?? []).length ? `<section class="cartao"><h2>Refeições salvas</h2>
+    <section class="categoria">
+      ${cabecalhoCategoria('alim:refeicoes', 'Refeições', `${(est.refeicoes ?? []).length} salva${(est.refeicoes ?? []).length === 1 ? '' : 's'}`)}
+      ${fechada('alim:refeicoes') ? '' : (est.refeicoes ?? []).length ? `<div class="cartao">
       ${est.refeicoes.map((r) => {
         const cat = catalogo();
         const itens = Object.entries(r.itens).map(([id, q]) => (cat[id] ? qtdTxt(cat[id], q) : null)).filter(Boolean).join(', ');
@@ -619,8 +657,9 @@ function telaAlimentos() {
           ${ui.confirmar === 'ref:' + r.id ? `<div class="acoes"><button class="btn btn-contorno" data-acao="cancelar">Cancelar</button>
             <button class="btn btn-perigo" data-acao="refeicao-apagar" data-id="${esc(r.id)}">Apagar</button></div>`
             : `<button class="btn btn-texto-perigo" data-acao="pedir-apagar" data-id="ref:${esc(r.id)}">Apagar</button>`}</div>`;
-      }).join('')}</section>` : ''}
-    <div class="lista">${lista}</div>
+      }).join('')}</div>` : '<p class="suave">Nenhuma refeição salva. Na tela Hoje, marque o que comeu e toque em "Salvar o que marquei como refeição".</p>'}
+    </section>
+    ${grupos}
     ${temPadraoRemovido ? '<button class="btn btn-contorno btn-largo" data-acao="restaurar">Restaurar alimentos padrão apagados</button>' : ''}
   </div>`;
 }
@@ -742,6 +781,12 @@ const ACOES = {
   },
   tipo: (el) => { garantirDia(ui.dia).tipo = el.dataset.tipo; persistir(); },
   fase: (el) => { mudarFase(el.dataset.v); },
+  categoria: (el) => {
+    const k = el.dataset.cat;
+    const lista = est.categoriasFechadas ?? [];
+    est.categoriasFechadas = lista.includes(k) ? lista.filter((x) => x !== k) : [...lista, k];
+    persistir();
+  },
   mais: (el) => { const id = el.dataset.id; setQtd(id, (Number(diaDe(ui.dia).itens?.[id]) || 0) + passoDe(id)); },
   menos: (el) => { const id = el.dataset.id; setQtd(id, (Number(diaDe(ui.dia).itens?.[id]) || 0) - passoDe(id)); },
   'dia-anterior': () => { ui.dia = somarDias(ui.dia, -1); },
@@ -925,7 +970,8 @@ document.addEventListener('submit', (e) => {
   const medidaNome = String(f.get('medida') || '').trim();
   const gramas = num(f.get('gramas'));
   const medida = medidaNome && gramas > 0 ? { nome: medidaNome, plural: medidaNome.endsWith('s') ? medidaNome : medidaNome + 's', gramas } : null;
-  est.meus.push({ id: `meu-${Date.now()}`, nome, medida, lista: true, n });
+  const categoria = CATEGORIAS.some((c) => c.id === f.get('categoria')) ? String(f.get('categoria')) : 'outros';
+  est.meus.push({ id: `meu-${Date.now()}`, nome, categoria, medida, lista: true, n });
   ui.form = false;
   persistir();
   render();

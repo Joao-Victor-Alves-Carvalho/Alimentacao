@@ -113,3 +113,20 @@ export const CAFEINA = [
   { id: 'cha', nome: 'Chá preto ou mate', porcao: 'xícara 200 ml', mg: 40 },
   { id: 'refri', nome: 'Refrigerante de cola', porcao: 'lata 350 ml', mg: 35 },
 ];
+
+// Categorias dos alimentos, na ordem em que aparecem nas telas. As refeições
+// salvas ficam numa seção própria ("Refeições"), separada destas.
+export const CATEGORIAS = [
+  { id: 'carnes', nome: 'Carnes e peixes' },
+  { id: 'ovos-laticinios', nome: 'Ovos e laticínios' },
+  { id: 'frios', nome: 'Frios' },
+  { id: 'graos', nome: 'Grãos, cereais e pães' },
+  { id: 'leguminosas', nome: 'Leguminosas' },
+  { id: 'tuberculos', nome: 'Tubérculos' },
+  { id: 'hortalicas', nome: 'Hortaliças' },
+  { id: 'frutas', nome: 'Frutas' },
+  { id: 'oleaginosas', nome: 'Oleaginosas, sementes e óleos' },
+  { id: 'doces', nome: 'Doces e achocolatados' },
+  { id: 'suplementos', nome: 'Suplementos' },
+  { id: 'outros', nome: 'Outros' },
+];
