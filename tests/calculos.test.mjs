@@ -131,3 +131,12 @@ test('suplementos: sugestão respeita o máximo por dia', () => {
   // 1 cápsula de ômega-3 Growth = 0,7 g de EPA + DHA.
   assert.ok(Math.abs(omega.n.epadha * gramasDe(omega, 1) / 100 - 0.7) < 1e-6);
 });
+
+test('categorias: todo alimento padrão tem uma categoria válida', async () => {
+  const { CATEGORIAS } = await import('../js/nutrientes.js');
+  const validas = new Set(CATEGORIAS.map((c) => c.id));
+  for (const a of dados.alimentos) assert.ok(validas.has(a.categoria), `${a.id}: ${a.categoria}`);
+  assert.equal(cat['repolho-roxo'].lista, true);
+  assert.equal(cat['repolho-verde'].lista, false);
+  assert.equal(cat['repolho-roxo'].categoria, 'hortalicas');
+});

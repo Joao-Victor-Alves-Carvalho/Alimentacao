@@ -304,3 +304,13 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); 
 .tabela-fases td { padding: 6px 4px; font-size: 12px; text-align: left !important; color: var(--suave-2); }
 .tabela-fases tr:first-child td { font-weight: 600; color: var(--suave); }
 .tabela-fases .fase-atual td { color: var(--acento); font-weight: 700; }
+
+/* Categorias */
+.categoria { display: flex; flex-direction: column; gap: 8px; }
+.cat-cab {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; width: 100%;
+  border: 0; border-bottom: 1px solid var(--borda); background: transparent; padding: 0 2px;
+  text-align: left; color: var(--texto);
+}
+.cat-nome { flex: 1; font-size: 15px; font-weight: 700; }
+.cat-cab .suave { font-size: 12px; }
