@@ -3,6 +3,7 @@ import { MACROS, FIBRA, VITAMINAS, MINERAIS, OUTROS, AMINOACIDOS, TODOS, CEREBRO
 import {
   calcularMetas, somarDia, status, contarNaMeta, sugestoes, gramasDe, resumoDia,
   metaAgua, avaliarCafeina, energiaInstavel, LIMITE_CAFEINA, TREINOS, INTENSIDADES,
+  OBJETIVOS, perfilDoDia,
 } from './calculos.js';
 import {
   CHECKIN, EXAMES, ultimoExame, exameBaixo, nutrientesPrioritarios, registrarPeso,
@@ -43,12 +44,25 @@ function catalogo() { const m = {}; for (const a of todos()) m[a.id] = a; return
 function naLista(a) { return est.lista[a.id] ?? a.lista ?? true; }
 function diaDe(chave) { return est.dias[chave] ?? { tipo: 'comum', itens: {}, base: {} }; }
 function garantirDia(chave) {
-  const d = (est.dias[chave] ??= { tipo: 'comum', itens: {}, base: {} });
+  // Dia novo já nasce com a fase atual da dieta, para o histórico não mudar depois.
+  const d = (est.dias[chave] ??= { tipo: 'comum', objetivo: est.perfil.objetivo, itens: {}, base: {} });
   d.itens ??= {}; d.base ??= {};
   return d;
 }
 function alimentoDoDia(dia, id) { return dia.base?.[id] ?? catalogo()[id]; }
-const metasDo = (dia) => calcularMetas(est.perfil, dia.tipo, dia.treino);
+const metasDo = (dia) => calcularMetas(perfilDoDia(est.perfil, dia), dia.tipo, dia.treino);
+const faseDo = (dia) => dia.objetivo ?? est.perfil.objetivo ?? 'manter';
+
+// Troca a fase da dieta. Em hoje, vale daqui para frente (perfil + hoje); em dia
+// passado, só corrige aquele dia. Dias antigos sem fase gravada ficam com a anterior.
+function mudarFase(v) {
+  if (!OBJETIVOS[v]) return;
+  const anterior = est.perfil.objetivo ?? 'manter';
+  for (const d of Object.values(est.dias)) d.objetivo ??= anterior;
+  if (ui.dia === ui.hoje) est.perfil = { ...est.perfil, objetivo: v };
+  garantirDia(ui.dia).objetivo = v;
+  persistir();
+}
 const prioridade = () => nutrientesPrioritarios(est.exames ?? []);
 
 function nomeMedida(a, q) { return q === 1 ? a.medida.nome : a.medida.plural; }
@@ -391,6 +405,10 @@ function telaHoje() {
       <button data-acao="tipo" data-tipo="treino" aria-pressed="${dia.tipo === 'treino'}">Dia de treino</button>
       <button data-acao="tipo" data-tipo="comum" aria-pressed="${dia.tipo === 'comum'}">Dia comum</button>
     </div>
+    <div class="seg seg-3" role="group" aria-label="Fase da dieta">
+      ${Object.entries(OBJETIVOS).map(([k, o]) => `<button data-acao="fase" data-v="${k}" aria-pressed="${faseDo(dia) === k}">${o.nome}</button>`).join('')}
+    </div>
+    <p class="suave fase-resumo">${OBJETIVOS[faseDo(dia)].resumo} Proteína: ${fmt(metas.prot)} g hoje.</p>
     ${cartaoTreino(dia, metas)}
     <section class="cartao">
       <div class="kcal-topo"><div><span class="suave">Calorias</span>
@@ -455,7 +473,7 @@ function telaAnalise() {
     </div>`).join('');
 
   return `<div class="tela">
-    <div><p class="rotulo">Análise · ${ui.dia === ui.hoje ? 'hoje' : dataCurta(ui.dia)} · ${dia.tipo === 'treino' ? 'dia de treino' : 'dia comum'}</p>
+    <div><p class="rotulo">Análise · ${ui.dia === ui.hoje ? 'hoje' : dataCurta(ui.dia)} · ${dia.tipo === 'treino' ? 'dia de treino' : 'dia comum'} · ${OBJETIVOS[faseDo(dia)].nome.toLowerCase()}</p>
       <h1>O que falta</h1></div>
     <div class="legenda">
       <span><i class="b-ok"></i>Na meta (90%+)</span><span><i class="b-perto"></i>Perto (50–89%)</span>
@@ -627,13 +645,18 @@ function telaPerfil() {
       ${campo('Peso', 'peso', 'kg')}${campo('Altura', 'altura', 'cm')}${campo('Idade', 'idade', 'anos')}
       ${escolha('Sexo', 'sexo', [['M', 'Masculino'], ['F', 'Feminino']])}
       ${escolha('Rotina fora do treino', 'rotina', [['sentado', 'Mais sentado'], ['empe', 'Em pé / andando'], ['bracal', 'Braçal']])}
-      ${escolha('Objetivo', 'objetivo', [['perder', 'Perder gordura'], ['manter', 'Manter'], ['ganhar', 'Ganhar massa']])}
+      ${escolha('Fase da dieta', 'objetivo', Object.entries(OBJETIVOS).map(([k, o]) => [k, o.nome]))}
       ${escolha('Evitar cafeína a partir das', 'cafeinaAte', [13, 14, 15, 16, 17].map((h) => [h, `${h}h`]))}
     </section>
     <section class="cartao">
-      <div class="cartao-topo"><h2>Metas calculadas</h2><span class="suave">gasto basal ${fmt(mT.tmb)} kcal</span></div>
+      <div class="cartao-topo"><h2>Metas · ${OBJETIVOS[P.objetivo ?? 'manter'].nome}</h2><span class="suave">gasto basal ${fmt(mT.tmb)} kcal</span></div>
       <div class="grade-2">${meta('Dia de treino', mT)}${meta('Dia comum', mC)}</div>
-      <p class="suave">Gasto basal pela fórmula de Mifflin-St Jeor. No dia de treino, se você informar modalidade, duração e intensidade, a meta soma o gasto estimado do exercício; sem detalhes, usa o acréscimo padrão mostrado aqui. Proteína de 2,0 g/kg no treino e 1,8 g/kg no dia comum, gordura de 0,9 g/kg e o restante em carboidrato.</p>
+      <p class="suave">Gasto basal pela fórmula de Mifflin-St Jeor. No dia de treino, se você informar modalidade, duração e intensidade, a meta soma o gasto estimado do exercício; sem detalhes, usa o acréscimo padrão mostrado aqui.</p>
+      <table class="tabela tabela-fases">
+        <tr><td></td><td>Calorias</td><td>Proteína (treino / comum)</td><td>Gordura</td></tr>
+        ${Object.entries(OBJETIVOS).map(([k, o]) => `<tr${k === (P.objetivo ?? 'manter') ? ' class="fase-atual"' : ''}><td>${o.nome}</td><td>${o.kcal === 1 ? 'manutenção' : `${o.kcal > 1 ? '+' : '−'}${Math.round(Math.abs(o.kcal - 1) * 100)}%`}</td><td>${fmt(o.protTreino)} / ${fmt(o.protComum)} g/kg</td><td>${fmt(o.gord)} g/kg</td></tr>`).join('')}
+      </table>
+      <p class="suave">O carboidrato fica com o restante das calorias. Troque a fase na tela Hoje ou aqui; cada dia guarda a fase em que foi registrado.</p>
     </section>
     ${cartaoExames()}
     <section class="cartao">
@@ -692,6 +715,16 @@ function setQtd(id, qtd) {
 }
 function passoDe(id) { const a = alimentoDoDia(diaDe(ui.dia), id); return a?.medida ? 1 : 10; }
 function setPerfil(k, v) {
+  if (k === 'objetivo') {
+    // Pelo Perfil, a fase vale daqui para frente (hoje incluso).
+    const antes = ui.dia;
+    ui.dia = ui.hoje;
+    mudarFase(v);
+    ui.dia = antes;
+    est.perfilDefinido = true;
+    render();
+    return;
+  }
   est.perfil = { ...est.perfil, [k]: v };
   est.perfilDefinido = true;
   // Mudar o peso no perfil também registra a pesagem de hoje.
@@ -708,6 +741,7 @@ const ACOES = {
     ui.aba = el.dataset.aba; ui.confirmar = null; scrollTo(0, 0);
   },
   tipo: (el) => { garantirDia(ui.dia).tipo = el.dataset.tipo; persistir(); },
+  fase: (el) => { mudarFase(el.dataset.v); },
   mais: (el) => { const id = el.dataset.id; setQtd(id, (Number(diaDe(ui.dia).itens?.[id]) || 0) + passoDe(id)); },
   menos: (el) => { const id = el.dataset.id; setQtd(id, (Number(diaDe(ui.dia).itens?.[id]) || 0) - passoDe(id)); },
   'dia-anterior': () => { ui.dia = somarDias(ui.dia, -1); },
