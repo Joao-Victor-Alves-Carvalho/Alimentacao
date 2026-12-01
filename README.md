@@ -73,3 +73,9 @@ npm test          # testes dos cálculos e dos dados (node --test)
 npm run check     # verifica a sintaxe dos arquivos JS
 python3 -m http.server 8000   # abrir http://localhost:8000
 ```
+
+## Agentes de IA
+
+O app é desenvolvido com dois agentes: Claude (Claude Code) e Codex (ChatGPT).
+As instruções comuns ficam em [`AGENTS.md`](AGENTS.md) e a forma de trabalhar em
+conjunto em [`docs/PARCERIA.md`](docs/PARCERIA.md).
