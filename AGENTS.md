@@ -117,6 +117,71 @@ segredos. Commits convencionais (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
   lados (nunca apague o alimento do outro).
 - Prefira PRs pequenos e rápidos de mergear: menos tempo aberto, menos conflito.
 
+## Fluxo de trabalho para dois agentes
+
+O **GitHub é a única fonte da verdade**, não a memória da conversa nem uma cópia
+local antiga. Estas rotinas complementam o "Fluxo de trabalho" acima.
+
+### Rotina de início (sempre, antes de mudar qualquer coisa)
+
+1. `git fetch` e partir da **`main` do GitHub** (`origin/main`), nunca de uma
+   cópia local antiga.
+2. Listar os **PRs abertos** (título, branch e autor). Se algum já trata do
+   mesmo assunto, **não começar outro**: avisar o João e combinar pelo PR.
+3. Ler os **commits novos da `main`** desde a última tarefa e **reler o
+   `AGENTS.md`** (e o `CLAUDE.md`) se tiverem mudado.
+4. **Reservar a tarefa** com uma branch própria (`claude/<assunto>` ou
+   `codex/<assunto>`). Se for demorar, abrir logo um **PR em rascunho** (draft)
+   para o outro agente ver que o assunto está em andamento.
+
+### Rotina antes do merge
+
+1. Se a `main` mudou desde que a branch foi criada, **trazer as mudanças para a
+   branch** (merge da `origin/main` na sua branch), resolver conflitos,
+   **rodar os testes de novo** e **esperar o CI passar outra vez**.
+2. Se outro PR já usou o mesmo número de `VERSAO` em `sw.js`, subir para o
+   próximo (maior número + 1).
+3. Tirar o PR do rascunho e só então fazer o merge.
+
+### Nunca
+
+- Push direto na `main`.
+- Force-push na branch de outro agente.
+- Pular, desligar ou enfraquecer testes.
+
+### "Para o próximo agente" em todo PR
+
+A descrição de cada PR tem a seção **"Para o próximo agente"**: o que ficou pela
+metade, decisões tomadas e cuidados (ex.: "os valores do rótulo X são estimados",
+"a tela Y ainda não tem tema escuro"). É assim que o outro agente continua o
+trabalho sem depender da conversa.
+
+## Proteção da branch `main`
+
+Configuração esperada em *Settings → Branches* (regra para `main`):
+
+- Mudanças **só por PR**, **sem exigir aprovação** (0 aprovações), para os
+  agentes poderem fazer o merge dos próprios PRs.
+- **Check obrigatório: `testes`** (job `testes` de `.github/workflows/testes.yml`)
+  e **branch atualizada** com a `main` antes do merge.
+- **Sem push direto, sem force-push e sem apagar a branch**, valendo também
+  para administradores.
+
+O Claude tentou ativar pela API e recebeu 403 (o acesso dele não permite mudar
+configurações do repositório); quem ativa é o João, pelo passo a passo do PR
+que adicionou esta seção.
+
+**Quando o merge for recusado:**
+
+- *"branch is out of date"* / *"Update branch"*: a `main` andou. Faça a
+  **rotina antes do merge** (trazer a `origin/main` para a sua branch, resolver
+  conflitos, rodar testes, aumentar `VERSAO` se precisar, esperar o CI) e tente
+  de novo. O botão *Update branch* do GitHub também serve, desde que o CI rode
+  de novo antes do merge.
+- *Check `testes` pendente ou falhando*: espere terminar; se falhar, corrija na
+  própria branch. Nunca desligue o check nem peça para o João liberar.
+- *Push direto recusado*: é o esperado. Crie uma branch e abra um PR.
+
 ## Regras do produto
 
 - Toda meta nova precisa de fonte (IOM/DRI, OMS, ISSFAL etc.) citada no código
