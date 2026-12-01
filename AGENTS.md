@@ -182,6 +182,37 @@ que adicionou esta seção.
   própria branch. Nunca desligue o check nem peça para o João liberar.
 - *Push direto recusado*: é o esperado. Crie uma branch e abra um PR.
 
+## Publicação autorizada pelo João
+
+Os dois agentes (Claude e Codex) têm a **mesma liberdade** aqui.
+
+- **Quando o João pedir para publicar ou atualizar o app**, o agente pode, com
+  o **CI verde** (check `testes`) e a **branch atualizada com a `main`**, fazer
+  **squash merge** do próprio PR (ou do PR do outro agente que o João indicar),
+  acompanhar a publicação até terminar com sucesso e dizer ao João o que
+  conferir no celular.
+- **Sem esse pedido**, o agente deixa o PR pronto (testes verdes, descrição com
+  "Para o próximo agente") e avisa o João que está pronto para publicar.
+
+### Como o app vai ao ar
+
+- **GitHub Pages, publicando a partir da branch `main`** (pasta raiz). Não há
+  arquivo de workflow de publicação no repositório: quem publica é o workflow
+  **`pages build and deployment`**, criado e gerenciado pelo GitHub
+  (`dynamic/pages/pages-build-deployment`).
+- **Não precisa disparar nada**: todo merge na `main` dispara a publicação
+  sozinho, em cerca de 1 minuto.
+- **Conferir se publicou**: listar as execuções de workflow do repositório
+  (`GET /repos/Joao-Victor-Alves-Carvalho/Alimentacao/actions/runs`) e ver se o
+  `pages build and deployment` do commit do merge terminou com
+  `conclusion: success`. Pela tela: aba *Actions* do repositório.
+- Se a publicação falhar, abra a execução em *Actions* e use *Re-run jobs*. Se o
+  seu acesso não permitir, avise o João. Nunca crie commit vazio para forçar
+  publicação.
+- Depois de publicar, o João só precisa **fechar e abrir o app** (às vezes duas
+  vezes, por causa do cache do service worker; por isso a `VERSAO` sobe a cada
+  mudança).
+
 ## Regras do produto
 
 - Toda meta nova precisa de fonte (IOM/DRI, OMS, ISSFAL etc.) citada no código
