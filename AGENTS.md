@@ -98,10 +98,12 @@ Testes não confirmam a experiência no iPhone: diga ao João o que conferir.
    assunto ou nos mesmos trechos, combine pelo PR ou espere o merge.
 3. Faça a mudança, rode `npm test` e `npm run check`, aumente `VERSAO`.
 4. Abra um **PR para `main`** com o modelo de `.github/pull_request_template.md`.
-5. Espere o workflow **`testes`** passar. Com testes verdes, o agente **pode
-   fazer o merge** sozinho. Se o seu ambiente não permitir merge, deixe o PR
-   pronto e diga ao João "pronto para merge" (ele toca em *Merge* ou pede ao
-   outro agente).
+5. Espere o workflow **`testes`** passar. **Quando o João pedir para publicar ou
+   atualizar**, com testes verdes e a branch atualizada, o agente **faz o merge
+   sozinho** (squash), sem precisar de mais aprovação: veja "Publicação
+   autorizada pelo João". **Sem esse pedido**, deixe o PR pronto e diga ao João
+   "pronto para publicar". Se o seu ambiente não permitir merge, avise o João
+   (ele toca em *Merge* ou pede ao outro agente).
 6. Depois do merge, confira que o GitHub Pages publicou e avise o João:
    "é só fechar e abrir o app" (às vezes duas vezes, por causa do cache).
 
