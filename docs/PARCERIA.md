@@ -62,6 +62,6 @@ O revisor confere:
 - Tela no celular: nada passa de 390 px, botões ≥ 44 px, tema claro e escuro.
 - `npm test` e `npm run check` passando, `VERSAO` aumentada.
 
-Se estiver certo, com testes verdes, e o João tiver pedido para publicar, o
-revisor faz o merge (squash). Sem o pedido, o revisor comenta no PR e avisa o
-João que está pronto para publicar.
+Se estiver certo e com testes verdes, o revisor faz o merge (squash) e confere a
+publicação: o pedido de revisão do João já autoriza publicar. Se encontrar
+problema, comenta no PR e avisa o João.
