@@ -98,10 +98,12 @@ Testes não confirmam a experiência no iPhone: diga ao João o que conferir.
    assunto ou nos mesmos trechos, combine pelo PR ou espere o merge.
 3. Faça a mudança, rode `npm test` e `npm run check`, aumente `VERSAO`.
 4. Abra um **PR para `main`** com o modelo de `.github/pull_request_template.md`.
-5. Espere o workflow **`testes`** passar. Com testes verdes, o agente **pode
-   fazer o merge** sozinho. Se o seu ambiente não permitir merge, deixe o PR
-   pronto e diga ao João "pronto para merge" (ele toca em *Merge* ou pede ao
-   outro agente).
+5. Espere o workflow **`testes`** passar. Se a tarefa veio de um **pedido do
+   João**, com testes verdes e a branch atualizada, o agente **faz o merge
+   sozinho** (squash) e publica, sem perguntar: veja "Publicação autorizada pelo
+   João". Se a ideia foi do próprio agente (o João não pediu), deixe o PR pronto
+   e avise. Se o seu ambiente não permitir merge, avise o João (ele toca em
+   *Merge* ou pede ao outro agente).
 6. Depois do merge, confira que o GitHub Pages publicou e avise o João:
    "é só fechar e abrir o app" (às vezes duas vezes, por causa do cache).
 
@@ -186,13 +188,17 @@ que adicionou esta seção.
 
 Os dois agentes (Claude e Codex) têm a **mesma liberdade** aqui.
 
-- **Quando o João pedir para publicar ou atualizar o app**, o agente pode, com
-  o **CI verde** (check `testes`) e a **branch atualizada com a `main`**, fazer
-  **squash merge** do próprio PR (ou do PR do outro agente que o João indicar),
+- **Todo pedido de mudança do João já autoriza a publicação.** Quando o João
+  pede algo no app (cadastrar um alimento, mudar uma tela, corrigir um erro,
+  "atualiza", "publica"…), o agente vai **até o fim sem perguntar**: PR, CI
+  verde (check `testes`), branch atualizada com a `main`, **squash merge**,
   acompanhar a publicação até terminar com sucesso e dizer ao João o que
-  conferir no celular.
-- **Sem esse pedido**, o agente deixa o PR pronto (testes verdes, descrição com
-  "Para o próximo agente") e avisa o João que está pronto para publicar.
+  conferir no celular. O João **não precisa pedir o merge** separadamente.
+- Vale também para o **PR do outro agente** que o João indicar
+  ("publica o PR #N do Codex").
+- **Só fica sem merge** o que o João **não pediu** (ideia ou melhoria que o
+  próprio agente propôs) ou o que ele disse para **não publicar** ainda: nesses
+  casos o agente deixa o PR pronto e avisa.
 
 ### Como o app vai ao ar
 
