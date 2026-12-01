@@ -15,3 +15,7 @@
 ## O que o João precisa conferir no celular
 
 <!-- Fechar e abrir o app e ver ... -->
+
+## Para o próximo agente
+
+<!-- O que ficou pela metade, decisões tomadas e cuidados. Escreva "nada pendente" se for o caso. -->
