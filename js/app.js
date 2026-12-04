@@ -23,7 +23,7 @@ let padrao = [];
 const ui = {
   aba: 'hoje', hoje: chaveData(), dia: chaveData(),
   analiseAberta: false, confirmar: null, form: false, histN: 14, erro: null, aviso: null,
-  salvandoRefeicao: false,
+  salvandoRefeicao: false, buscaAlimento: '',
 };
 
 // ---------- utilidades ----------
@@ -390,16 +390,17 @@ function cartaoExames() {
 }
 
 // ---------- telas ----------
-function telaHoje() {
-  const dia = diaDe(ui.dia);
-  const metas = metasDo(dia);
-  const tot = somarDia(dia, catalogo());
-  const c = contarNaMeta(tot, metas);
-  const sodio = status(tot.na, metas.na, true) === 'ok' ? 'dentro do limite' : 'acima do limite';
-  const resto = metas.kcal - tot.kcal;
-  const ids = new Set(Object.keys(dia.itens ?? {}));
-  const lista = ativos().filter((a) => naLista(a) || ids.has(a.id));
-  for (const id of ids) if (!lista.some((a) => a.id === id) && alimentoDoDia(dia, id)) lista.push(alimentoDoDia(dia, id));
+const normalizarBusca = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+function registroAlimentos(dia) {
+  const consulta = normalizarBusca(ui.buscaAlimento);
+  const disponiveis = ativos();
+  const lista = new Map(disponiveis.filter((a) => consulta || naLista(a)).map((a) => [a.id, a]));
+  const cat = catalogo();
+  for (const id of Object.keys(dia.itens ?? {})) {
+    const a = dia.base?.[id] ?? cat[id];
+    if (a) lista.set(id, a);
+  }
 
   const linhaItem = (a) => {
     const q = Number(dia.itens?.[a.id]) || 0;
@@ -416,7 +417,23 @@ function telaHoje() {
         <button class="passo passo-mais" data-acao="mais" data-id="${esc(a.id)}" aria-label="Mais ${esc(a.nome)}">+</button>
       </div></div>`;
   };
-  const grupos = agrupar(lista).map((g) => {
+  if (consulta) {
+    const resultados = [...lista.values()].filter((a) => normalizarBusca(a.nome).includes(consulta));
+    return resultados.length
+      ? `<div class="lista">${resultados.map(linhaItem).join('')}</div>`
+      : '<p class="vazio" role="status">Nenhum alimento encontrado.</p>';
+  }
+
+  // Cada dia com quantidade positiva conta como um uso, qualquer que seja a porção.
+  const usos = new Map();
+  for (let n = 1; n <= 14; n++) {
+    const itens = diaDe(somarDias(ui.hoje, -n)).itens ?? {};
+    for (const [id, qtd] of Object.entries(itens)) {
+      if (Number(qtd) > 0) usos.set(id, (usos.get(id) ?? 0) + 1);
+    }
+  }
+  const ordenada = [...lista.values()].sort((a, b) => (usos.get(b.id) ?? 0) - (usos.get(a.id) ?? 0));
+  const grupos = agrupar(ordenada).map((g) => {
     const chave = `hoje:${g.id}`;
     const marcados = g.itens.filter((a) => (Number(dia.itens?.[a.id]) || 0) > 0).length;
     return `<section class="categoria">
@@ -424,6 +441,16 @@ function telaHoje() {
       ${fechada(chave) ? '' : `<div class="lista">${g.itens.map(linhaItem).join('')}</div>`}</section>`;
   }).join('');
 
+  return grupos || '<p class="vazio">Sua lista rápida está vazia. Coloque alimentos nela pela aba Alimentos.</p>';
+}
+
+function telaHoje() {
+  const dia = diaDe(ui.dia);
+  const metas = metasDo(dia);
+  const tot = somarDia(dia, catalogo());
+  const c = contarNaMeta(tot, metas);
+  const sodio = status(tot.na, metas.na, true) === 'ok' ? 'dentro do limite' : 'acima do limite';
+  const resto = metas.kcal - tot.kcal;
   return `<div class="tela">
     ${cabecalhoDia()}
     ${!est.perfilDefinido ? `<section class="faixa faixa-info"><span>As metas usam dados de exemplo. Coloque seu peso, altura e idade no Perfil.</span>
@@ -458,9 +485,13 @@ function telaHoje() {
         <span class="suave">Aminoácidos essenciais: ${c.aminos} de ${c.aminosTotal} na meta</span></span>
       <span class="acento">Ver tudo ${icone(ICONES.dir, 18)}</span>
     </button>
-    <div class="titulo-secao"><h2>O que comi</h2><span class="suave">toque em + ou digite</span></div>
+    <div class="titulo-secao"><h2>O que comi</h2></div>
+    <label class="campo"><span>Buscar alimento</span>
+      <input type="search" id="busca-alimento" placeholder="Digite o nome" value="${esc(ui.buscaAlimento)}">
+    </label>
+    ${ui.dia === ui.hoje ? '<button class="btn btn-contorno btn-largo" data-acao="copiar-ontem">Copiar de ontem</button>' : ''}
     ${blocoRefeicoes(dia)}
-    ${grupos || '<p class="vazio">Sua lista rápida está vazia. Coloque alimentos nela pela aba Alimentos.</p>'}
+    <div class="pilha" id="registro-alimentos">${registroAlimentos(dia)}</div>
     <button class="btn btn-contorno btn-largo" data-acao="alternar-analise" aria-expanded="${ui.analiseAberta}">
       ${ui.analiseAberta ? 'Ocultar análise completa' : 'Mostrar análise completa'}</button>
     ${ui.analiseAberta ? `<div class="pilha">${gruposAnalise(tot, metas)}</div>` : ''}
@@ -736,12 +767,12 @@ function aplicarTema() {
 }
 
 // ---------- ações ----------
-function aplicarQtd(id, qtd) {
+function aplicarQtd(id, qtd, alimento) {
   const d = garantirDia(ui.dia);
   const q = Math.max(0, Math.round(qtd * 100) / 100);
   if (q > 0) {
     d.itens[id] = q;
-    if (!d.base[id]) { const a = catalogo()[id]; if (a) d.base[id] = JSON.parse(JSON.stringify(a)); }
+    if (!d.base[id]) { const a = alimento ?? catalogo()[id]; if (a) d.base[id] = JSON.parse(JSON.stringify(a)); }
   } else {
     delete d.itens[id];
     delete d.base[id];
@@ -789,6 +820,24 @@ const ACOES = {
   },
   mais: (el) => { const id = el.dataset.id; setQtd(id, (Number(diaDe(ui.dia).itens?.[id]) || 0) + passoDe(id)); },
   menos: (el) => { const id = el.dataset.id; setQtd(id, (Number(diaDe(ui.dia).itens?.[id]) || 0) - passoDe(id)); },
+  'copiar-ontem': () => {
+    if (ui.dia !== ui.hoje) return;
+    const ontem = diaDe(somarDias(ui.hoje, -1));
+    const hoje = diaDe(ui.hoje);
+    const cat = catalogo();
+    const itens = Object.entries(ontem.itens ?? {}).filter(([id, qtd]) =>
+      Number.isFinite(Number(qtd)) && Number(qtd) > 0 && (ontem.base?.[id] ?? cat[id]));
+    if (!itens.length) { ui.aviso = 'Ontem não tem alimentos registrados para copiar.'; return; }
+    if (!confirm('Somar os alimentos de ontem aos que você já registrou hoje?')) return;
+    for (const [id, qtd] of itens) {
+      const origem = ontem.base?.[id] ?? cat[id];
+      const atual = Number(hoje.itens?.[id]) || 0;
+      const destino = hoje.base?.[id] ?? (atual > 0 ? cat[id] : origem) ?? origem;
+      const porcao = gramasDe(origem, Number(qtd)) / gramasDe(destino, 1);
+      aplicarQtd(id, atual + porcao, destino);
+    }
+    persistir();
+  },
   'dia-anterior': () => { ui.dia = somarDias(ui.dia, -1); },
   'dia-proximo': () => { if (ui.dia < ui.hoje) ui.dia = somarDias(ui.dia, 1); },
   'voltar-hoje': () => { ui.dia = ui.hoje; },
@@ -903,6 +952,12 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   acao(el);
   render();
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'busca-alimento') return;
+  ui.buscaAlimento = e.target.value;
+  document.getElementById('registro-alimentos').innerHTML = registroAlimentos(diaDe(ui.dia));
 });
 
 document.addEventListener('change', async (e) => {
