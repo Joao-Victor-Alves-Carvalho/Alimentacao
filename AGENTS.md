@@ -87,7 +87,11 @@ Testes não confirmam a experiência no iPhone: diga ao João o que conferir.
 4. Não invente números de rótulo. Se as fontes divergirem e não houver foto, peça
    a foto da tabela nutricional ao João.
 5. Informe no PR a fonte e a medida usada. Rode `npm test` (confere chaves,
-   valores ≥ 0, kcal coerentes com os macros, açúcar ≤ carboidrato, categoria).
+   valores ≥ 0, kcal coerentes com os macros, açúcar ≤ carboidrato, categoria
+   e, em `tests/auditoria.test.mjs`, aminoácidos coerentes com a proteína,
+   fibra ≤ carboidrato e micronutrientes dentro do plausível por 100 g, para
+   pegar erro de unidade). Se um valor correto fugir da regra, documente-o em
+   `EXCECOES` nesse teste, com a fonte.
 6. Aumente `VERSAO` em `sw.js`.
 
 ## Fluxo de trabalho (autorizado pelo João, vale para os dois agentes)
