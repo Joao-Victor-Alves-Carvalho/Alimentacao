@@ -1,5 +1,5 @@
 {
-  "versao": 10,
+  "versao": 11,
   "observacao": "Valores por 100 g (ou 100 ml), aproximados a partir da TACO (Unicamp) e da USDA FoodData Central. Suplementos (whey, ômega-3, creatina, vitamina D) variam por marca: confira o rótulo.",
   "alimentos": [
     {"id": "ovo", "nome": "Ovo cozido", "categoria": "ovos-laticinios", "medida": {"nome": "unid.", "plural": "unid.", "gramas": 50}, "lista": true,
@@ -107,6 +107,8 @@
     {"id": "repolho-verde", "nome": "Repolho verde (cru)", "categoria": "hortalicas", "medida": null, "lista": false,
       "n": {"kcal": 25, "prot": 1.3, "carb": 5.8, "acucar": 3.2, "gord": 0.1, "fibra": 2.5, "ca": 40, "fe": 0.47, "mg": 12, "fosf": 26, "k": 170, "na": 18, "zn": 0.18, "cu": 0.02, "mn": 0.16, "se": 0.3, "vitA": 5, "vitC": 36.6, "vitD": 0, "vitE": 0.15, "vitK": 76, "b1": 0.06, "b2": 0.04, "b3": 0.23, "b5": 0.21, "b6": 0.12, "b9": 43, "b12": 0, "his": 0.02, "ile": 0.03, "leu": 0.04, "lys": 0.04, "metcys": 0.02, "phetyr": 0.05, "thr": 0.035, "trp": 0.011, "val": 0.042, "epadha": 0, "ala": 0.02, "colina": 10.7, "creatina": 0}},
     {"id": "repolho-roxo", "nome": "Repolho roxo (cru)", "categoria": "hortalicas", "medida": null, "lista": true,
-      "n": {"kcal": 31, "prot": 1.4, "carb": 7.4, "acucar": 3.8, "gord": 0.2, "fibra": 2.1, "ca": 45, "fe": 0.8, "mg": 16, "fosf": 30, "k": 243, "na": 27, "zn": 0.22, "cu": 0.02, "mn": 0.24, "se": 0.6, "vitA": 56, "vitC": 57, "vitD": 0, "vitE": 0.11, "vitK": 38, "b1": 0.06, "b2": 0.07, "b3": 0.42, "b5": 0.15, "b6": 0.21, "b9": 18, "b12": 0, "his": 0.022, "ile": 0.033, "leu": 0.045, "lys": 0.045, "metcys": 0.025, "phetyr": 0.055, "thr": 0.04, "trp": 0.012, "val": 0.045, "epadha": 0, "ala": 0.045, "colina": 17.1, "creatina": 0}}
+      "n": {"kcal": 31, "prot": 1.4, "carb": 7.4, "acucar": 3.8, "gord": 0.2, "fibra": 2.1, "ca": 45, "fe": 0.8, "mg": 16, "fosf": 30, "k": 243, "na": 27, "zn": 0.22, "cu": 0.02, "mn": 0.24, "se": 0.6, "vitA": 56, "vitC": 57, "vitD": 0, "vitE": 0.11, "vitK": 38, "b1": 0.06, "b2": 0.07, "b3": 0.42, "b5": 0.15, "b6": 0.21, "b9": 18, "b12": 0, "his": 0.022, "ile": 0.033, "leu": 0.045, "lys": 0.045, "metcys": 0.025, "phetyr": 0.055, "thr": 0.04, "trp": 0.012, "val": 0.045, "epadha": 0, "ala": 0.045, "colina": 17.1, "creatina": 0}},
+    {"id": "oleo-soja", "nome": "Óleo de soja", "categoria": "oleaginosas", "medida": {"nome": "colher de chá", "plural": "colheres de chá", "gramas": 4.5}, "lista": true,
+      "n": {"kcal": 884, "prot": 0, "carb": 0, "acucar": 0, "gord": 100, "fibra": 0, "ca": 0, "fe": 0.05, "mg": 0, "fosf": 0, "k": 0, "na": 0, "zn": 0, "cu": 0, "mn": 0, "se": 0, "vitA": 0, "vitC": 0, "vitD": 0, "vitE": 8.18, "vitK": 183.9, "b1": 0, "b2": 0, "b3": 0, "b5": 0, "b6": 0, "b9": 0, "b12": 0, "his": 0, "ile": 0, "leu": 0, "lys": 0, "metcys": 0, "phetyr": 0, "thr": 0, "trp": 0, "val": 0, "epadha": 0, "ala": 6.79, "colina": 0.2, "creatina": 0}}
   ]
 }
