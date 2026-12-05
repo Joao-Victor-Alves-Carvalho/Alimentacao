@@ -169,7 +169,7 @@ p { margin: 0; }
   background: var(--cartao); font-size: 22px; line-height: 1;
 }
 .passo-mais { background: var(--acento); color: var(--acento-sobre); border-color: var(--acento); }
-.qtd { display: flex; flex-direction: column; align-items: center; width: 66px; }
+.qtd { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 66px; min-height: 44px; }
 .qtd input {
   width: 62px; height: 28px; border: 0; background: transparent; text-align: center;
   font-size: 21px; font-weight: 700; padding: 0; font-variant-numeric: tabular-nums;
@@ -188,13 +188,13 @@ p { margin: 0; }
 .btn-contorno { border-color: var(--acento); color: var(--acento); background: var(--cartao); }
 .btn-perigo { background: var(--acima); color: #FFFFFF; }
 .btn-texto-perigo { color: var(--acima-t); }
-.btn-pequeno { min-height: 36px; padding: 0 12px; border-color: var(--acento); color: var(--acento); background: var(--cartao); }
+.btn-pequeno { min-height: 44px; padding: 0 12px; border-color: var(--acento); color: var(--acento); background: var(--cartao); }
 .btn-largo { width: 100%; }
 .acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .acoes-espaco { justify-content: space-between; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .pill {
-  min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
   border: 1px solid var(--borda-forte); background: var(--cartao); color: var(--texto);
 }
 .pill[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: var(--acento-sobre); }
@@ -225,7 +225,7 @@ p { margin: 0; }
 /* Alimentos */
 .macros4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 12px; color: var(--suave-2); }
 .macros4 b { display: block; font-size: 14px; color: var(--texto); }
-details summary { cursor: pointer; color: var(--acento); font-size: 14px; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+details summary { cursor: pointer; color: var(--acento); font-size: 14px; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .tabela { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
 .tabela td { padding: 5px 0; border-bottom: 1px solid var(--borda); }
 .tabela td:last-child { text-align: right; color: var(--suave-2); font-variant-numeric: tabular-nums; }
@@ -269,10 +269,10 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); 
 .acoes-agua .btn { padding: 0 8px; }
 
 /* Bem-estar */
-.checkin-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
-.escala { display: grid; grid-template-columns: repeat(5, 40px); gap: 4px; }
+.checkin-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; font-weight: 600; }
+.escala { display: grid; grid-template-columns: repeat(5, 44px); gap: 4px; }
 .escala button {
-  height: 40px; border-radius: 10px; border: 1px solid var(--borda-forte);
+  height: 44px; border-radius: 10px; border: 1px solid var(--borda-forte);
   background: var(--cartao); font-weight: 700;
 }
 .escala button[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: var(--acento-sobre); }
