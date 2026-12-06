@@ -315,44 +315,127 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); 
 .cat-nome { flex: 1; font-size: 15px; font-weight: 700; }
 .cat-cab .suave { font-size: 12px; }
 
-/* Academia: alarmes, cronômetro, temporizadores */
-.cab-academia { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
-.btn-link { color: var(--acento); padding: 0 8px; }
-.dur { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.dur-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.dur-valor { display: flex; flex-direction: column; align-items: center; min-height: 44px; }
-.dur-valor input {
-  width: 76px; height: 56px; border: 0; border-radius: 12px; background: var(--fundo); color: var(--texto);
-  text-align: center; font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0;
+/* Academia: alarmes, cronômetro, temporizadores (layout no estilo do Relógio do iPhone, cores do app) */
+.tela-academia { gap: 14px; }
+.barra-topo { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-bottom: -6px; }
+.barra-lado { display: flex; align-items: center; gap: 4px; }
+.barra-dir { margin-left: auto; }
+.icone-btn {
+  width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--acento);
+  display: grid; place-items: center;
 }
-.dur-valor input:focus { outline: 2px solid var(--acento); }
-.dur-valor span { font-size: 12px; color: var(--suave); margin-top: 2px; }
-.btn-iniciar { min-height: 52px; font-size: 17px; }
-.btn-pausar { background: var(--perto); color: #1C1917; }
-.timer { gap: 10px; }
-.timer-linha { display: flex; align-items: center; gap: 14px; }
-.anel { width: 72px; height: 72px; flex: none; transform: rotate(-90deg); }
-.anel circle { fill: none; stroke-width: 10; }
+.btn-link { color: var(--acento); padding: 0 8px; }
+.btn-voltar { display: inline-flex; align-items: center; gap: 2px; padding-left: 0; }
+.titulo-grande { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+.titulo-centro { font-size: 17px; text-align: center; color: var(--suave-2); }
+
+/* Listas sem caixa, com separadores (como no Relógio) */
+.lista-plana { display: flex; flex-direction: column; }
+.lista-plana > * { border-bottom: 1px solid var(--borda); }
+.grupo-lista { display: flex; flex-direction: column; gap: 6px; }
+.grupo-titulo { font-size: 20px; font-weight: 700; padding-bottom: 6px; border-bottom: 1px solid var(--borda); }
+
+/* Círculos de ação */
+.circulo {
+  width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%;
+  display: grid; place-items: center; color: var(--texto); background: var(--seg-fundo);
+}
+.circulo-acento { background: var(--acento); color: var(--acento-sobre); }
+.circulo-acento:disabled { opacity: 0.35; }
+.circulo-play { width: 52px; height: 52px; background: var(--acento-suave); color: var(--acento); border: 1px solid var(--acento-borda); }
+
+/* Anéis de progresso */
+.anel { transform: rotate(-90deg); display: block; }
+.anel circle { fill: none; }
 .anel-trilho { stroke: var(--trilho); }
 .anel-barra { stroke: var(--acento); stroke-linecap: round; transition: stroke-dashoffset 0.1s linear; }
 .timer-fim .anel-barra { stroke: var(--baixo); }
-.timer-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.timer-tempo { font-size: 40px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.timer-acoes { justify-content: flex-end; }
-.recentes-cab { display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-bottom: 1px solid var(--borda); }
-button.item { width: 100%; text-align: left; color: inherit; font: inherit; }
-.recente-tempo { font-size: 28px; font-weight: 300; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.btn-play {
-  width: 52px; height: 52px; flex: none; border: 0; border-radius: 50%;
-  background: var(--acento); color: var(--acento-sobre); display: grid; place-items: center;
+.anel-btn { position: relative; width: 52px; height: 52px; flex: none; border: 0; background: transparent; padding: 2px; color: var(--acento); }
+.anel-btn .anel { width: 48px; height: 48px; }
+.anel-icone { position: absolute; inset: 0; display: grid; place-items: center; }
+
+/* Linha de timer ativo */
+.linha-timer { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+.linha-timer-txt {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0;
+  border: 0; background: transparent; color: inherit; text-align: left; padding: 0; min-height: 44px;
 }
+.timer-tempo { font-size: 44px; font-weight: 300; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.timer-pausado .timer-tempo { color: var(--suave); }
+
+/* Recentes */
+.linha-recente {
+  display: flex; align-items: center; gap: 12px; padding: 10px 0; width: 100%;
+  border: 0; background: transparent; color: inherit; text-align: left; font: inherit;
+}
+.lista-plana > .linha-recente { border-bottom: 1px solid var(--borda); }
+.recente-tempo { font-size: 40px; font-weight: 300; line-height: 1.1; color: var(--suave-2); font-variant-numeric: tabular-nums; }
 .marca {
   width: 26px; height: 26px; flex: none; border-radius: 50%; border: 2px solid var(--borda-forte);
   display: grid; place-items: center; font-weight: 700; font-size: 14px;
 }
-.item-ativo .marca { background: var(--acento); border-color: var(--acento); color: var(--acento-sobre); }
-.crono { align-items: center; gap: 20px; padding: 28px 16px; }
-.crono-display { font-size: 56px; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.selecionado .marca { background: var(--acento); border-color: var(--acento); color: var(--acento-sobre); }
+.vazio-grande { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 0; color: var(--suave); }
+.vazio-grande .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Janela "Novo temporizador" (sobe de baixo) */
+.folha-fundo { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.45); }
+.folha {
+  position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; max-height: 92vh; overflow-y: auto;
+  max-width: 560px; margin: 0 auto; background: var(--fundo); border-radius: 22px 22px 0 0;
+  padding: 12px 16px calc(env(safe-area-inset-bottom) + 20px); display: flex; flex-direction: column; gap: 16px;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.3); animation: folha-sobe 0.22s ease-out;
+}
+@keyframes folha-sobe { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .folha { animation: none; } }
+.folha-topo { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
+
+/* Rodas de rolar */
+.rodas { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 200px; }
+.roda-faixa { position: absolute; left: 0; right: 0; top: 80px; height: 40px; border-radius: 12px; background: var(--seg-fundo); }
+.roda-col { position: relative; }
+.roda {
+  position: relative; height: 200px; overflow-y: scroll; scroll-snap-type: y mandatory; padding: 80px 0;
+  scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); outline: none;
+}
+.roda::-webkit-scrollbar { display: none; }
+.roda:focus-visible { box-shadow: inset 0 0 0 2px var(--acento); border-radius: 12px; }
+.roda-item {
+  height: 40px; line-height: 40px; scroll-snap-align: center; text-align: right; padding-right: 46%;
+  font-size: 22px; font-variant-numeric: tabular-nums;
+}
+.roda-un { position: absolute; top: 80px; left: 58%; line-height: 40px; font-size: 15px; font-weight: 600; pointer-events: none; }
+
+/* Grupo de campos em linhas (Rótulo / Ao terminar) */
+.grupo-campos { background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; }
+.linha-campo { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 14px; }
+.linha-campo + .linha-campo { border-top: 1px solid var(--borda); }
+.linha-campo span { font-weight: 600; }
+.linha-campo input, .linha-campo select {
+  flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: var(--suave-2);
+  text-align: right; font-size: 16px; padding: 0;
+}
+.linha-campo select { text-align-last: right; }
+
+/* Atalhos em círculos */
+.atalhos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; justify-items: center; }
+.atalho {
+  width: 72px; height: 72px; border-radius: 50%; border: 0; background: var(--seg-fundo); color: var(--texto);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+}
+.atalho b { font-size: 24px; font-weight: 600; }
+.atalho span { font-size: 11px; font-weight: 700; color: var(--acento); margin-top: 3px; letter-spacing: 0.04em; }
+
+/* Detalhe do timer: anel grande */
+.detalhe-anel { position: relative; width: 260px; height: 260px; margin: 4px auto; }
+.detalhe-anel .anel { width: 260px; height: 260px; }
+.detalhe-centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.detalhe-fim { display: inline-flex; align-items: center; gap: 4px; color: var(--suave); font-size: 15px; }
+.detalhe-tempo { font-size: 54px; font-weight: 300; font-variant-numeric: tabular-nums; }
+
+/* Cronômetro */
+.crono-display { font-size: 64px; font-weight: 300; text-align: center; padding: 24px 0 8px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .crono-botoes { display: flex; justify-content: space-between; width: 100%; }
 .redondo {
   width: 84px; height: 84px; border-radius: 50%; border: 2px solid var(--borda-forte);
@@ -361,17 +444,18 @@ button.item { width: 100%; text-align: left; color: inherit; font: inherit; }
 .redondo:disabled { opacity: 0.45; cursor: default; }
 .redondo-iniciar { background: var(--ok-fundo); border-color: var(--ok); color: var(--ok-t); }
 .redondo-parar { background: var(--perigo-fundo); border-color: var(--acima); color: var(--acima-t); }
-.voltas { gap: 0; padding: 4px 16px; }
-.volta { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--borda); font-variant-numeric: tabular-nums; }
-.volta:last-child { border-bottom: 0; }
+.redondo-pausa { background: var(--aviso-fundo); border-color: var(--perto); color: var(--aviso-texto); }
+.volta { display: flex; justify-content: space-between; padding: 12px 0; font-variant-numeric: tabular-nums; }
 .volta-melhor { color: var(--ok-t); font-weight: 600; }
 .volta-pior { color: var(--acima-t); font-weight: 600; }
-.alarme { align-items: center; }
+
+/* Alarmes */
+.linha-alarme { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
 .alarme-txt {
   flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 2px;
   border: 0; background: transparent; color: inherit; text-align: left; padding: 0;
 }
-.alarme-hora { font-size: 40px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.alarme-hora { font-size: 48px; font-weight: 300; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .alarme-off .alarme-hora { color: var(--suave); }
 .interruptor { width: 60px; height: 44px; flex: none; border: 0; background: transparent; padding: 0; display: grid; place-items: center; }
 .interruptor span { position: relative; display: block; width: 52px; height: 32px; border-radius: 999px; background: var(--borda-forte); transition: background 0.2s; }
@@ -384,13 +468,26 @@ button.item { width: 100%; text-align: left; color: inherit; font: inherit; }
 .dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .dias .pill { padding: 0; min-width: 0; font-size: 13px; }
 .campo input.hora-grande { font-size: 28px; min-height: 52px; }
-#acad-alerta[hidden] { display: none; }
-.alerta-fundo { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; padding: 24px; }
-.alerta-caixa {
-  width: 100%; max-width: 360px; background: var(--cartao); color: var(--texto); border-radius: 22px; padding: 24px;
-  display: flex; flex-direction: column; gap: 10px; text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+.dur { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dur-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.dur-valor { display: flex; flex-direction: column; align-items: center; min-height: 44px; }
+.dur-valor input {
+  width: 76px; height: 56px; border: 0; border-radius: 12px; background: var(--fundo); color: var(--texto);
+  text-align: center; font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0;
 }
-.alerta-caixa h1 { font-size: 34px; }
-.alerta-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
-.alerta-botoes .btn { min-height: 52px; }
-.alerta-botoes .btn:only-child { grid-column: 1 / -1; }
+.dur-valor span { font-size: 12px; color: var(--suave); margin-top: 2px; }
+
+/* Aviso em tela cheia (tempo esgotado / alarme) */
+#acad-alerta[hidden] { display: none; }
+.alerta-tela {
+  position: fixed; inset: 0; z-index: 50; background: var(--fundo); color: var(--texto);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);
+}
+.alerta-tipo { display: inline-flex; align-items: center; gap: 6px; color: var(--suave-2); font-size: 17px; font-weight: 600; }
+.alerta-hora { font-size: 96px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.alerta-sub { color: var(--suave); font-size: 17px; min-height: 24px; }
+.alerta-pilha { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 360px; margin-top: 28px; }
+.pilula { min-height: 60px; border: 0; border-radius: 999px; font-size: 20px; font-weight: 700; }
+.pilula-acento { background: var(--acento); color: var(--acento-sobre); }
+.pilula-cinza { background: var(--seg-fundo); color: var(--texto); }

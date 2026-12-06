@@ -40,10 +40,14 @@ os 9 aminoácidos essenciais, com metas por **dia de treino / dia comum** e por
   cadastro manual.
 - **Academia** (inspirada no Relógio do iPhone): **Alarmes** (hora, nome,
   dias, som, soneca de 9 min, liga/desliga), **Cronômetro** (voltas, mais rápida
-  e mais lenta) e **Temporizadores** (vários ao mesmo tempo, pausar, +1 min).
-  O temporizador novo vem com o **padrão das Ajustes da Academia**, e cada um
-  iniciado entra nos **Recentes** (um toque reinicia; *Editar* seleciona e
-  apaga). Limitação do iPhone: app instalado pela web **só toca som com o app
+  e mais lenta) e **Temporizadores** (lista de ativos com pausar no anel e ×;
+  tocar abre o detalhe com anel grande, horário de término e +1 min). O novo
+  temporizador abre **só pelo "+"**, numa janela que sobe de baixo, com **rodas**
+  de horas/min/s já no **padrão das Ajustes da Academia**, rótulo, som e
+  **Atalhos** em círculos (configuráveis nas Ajustes; um toque já inicia); a
+  janela some ao iniciar. Cada timer iniciado entra nos **Recentes** (um toque
+  reinicia; *Editar* seleciona e apaga). Aviso de fim em tela cheia (hora,
+  Repetir/Adiar e Parar). Limitação do iPhone: app instalado pela web **só toca som com o app
   aberto**; o tempo continua contando fechado (é calculado pelo relógio).
 - **Perfil**: dados, fase, cafeína, metas, exames de sangue, tema
   claro/escuro/automático, backup.
