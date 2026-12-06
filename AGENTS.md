@@ -38,6 +38,13 @@ os 9 aminoácidos essenciais, com metas por **dia de treino / dia comum** e por
   últimos 7 dias, lista de dias.
 - **Alimentos**: cardápio por categoria, lista rápida liga/desliga, apagar,
   cadastro manual.
+- **Academia** (inspirada no Relógio do iPhone): **Alarmes** (hora, nome,
+  dias, som, soneca de 9 min, liga/desliga), **Cronômetro** (voltas, mais rápida
+  e mais lenta) e **Temporizadores** (vários ao mesmo tempo, pausar, +1 min).
+  O temporizador novo vem com o **padrão das Ajustes da Academia**, e cada um
+  iniciado entra nos **Recentes** (um toque reinicia; *Editar* seleciona e
+  apaga). Limitação do iPhone: app instalado pela web **só toca som com o app
+  aberto**; o tempo continua contando fechado (é calculado pelo relógio).
 - **Perfil**: dados, fase, cafeína, metas, exames de sangue, tema
   claro/escuro/automático, backup.
 
@@ -53,6 +60,8 @@ Sem build: HTML, CSS e JavaScript puros (módulos ES). Não há dependências.
 | `js/bemestar.js` | Funções puras: check-in, peso, exames, relatório da semana |
 | `js/armazenamento.js` | Estado no `localStorage`, datas, backup |
 | `js/app.js` | Telas e eventos (renderiza HTML por string, eventos por `data-acao`) |
+| `js/academia.js` | Funções puras da Academia: temporizadores, recentes, cronômetro, alarmes |
+| `js/academia-tela.js` | Tela da Academia, som (Web Audio), tela ligada (Wake Lock), avisos |
 | `data/alimentos.json` | Alimentos padrão, valores **por 100 g** (ou 100 ml) |
 | `sw.js` | Service worker (offline). **Aumente `VERSAO` a cada mudança no app.** |
 | `tests/*.test.mjs` | Testes (`node --test`) |
