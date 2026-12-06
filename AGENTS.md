@@ -49,6 +49,10 @@ os 9 aminoácidos essenciais, com metas por **dia de treino / dia comum** e por
   reinicia; *Editar* seleciona e apaga). Aviso de fim em tela cheia (hora,
   Repetir/Adiar e Parar). Limitação do iPhone: app instalado pela web **só toca som com o app
   aberto**; o tempo continua contando fechado (é calculado pelo relógio).
+  Som no iPhone: o aviso toca por um `<audio>` com WAV gerado no próprio app e
+  sessão de áudio `playback` (iOS 17+), para tocar mesmo no modo silencioso; o
+  áudio só destrava depois de um toque na tela (a cada abertura do app). **App
+  web não vibra no iPhone** (`navigator.vibrate` não existe lá): o aviso pisca.
 - **Perfil**: dados, fase, cafeína, metas, exames de sangue, tema
   claro/escuro/automático, backup.
 

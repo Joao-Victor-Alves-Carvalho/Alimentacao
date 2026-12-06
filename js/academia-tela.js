@@ -43,8 +43,64 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
   };
   const fila = []; // avisos tocando agora: { tipo, id, rotulo, som, totalMs?, hora?, adiar? }
 
-  // ---------- som (sintetizado, sem arquivos) ----------
+  // ---------- som ----------
+  // No iPhone:
+  // 1) O som gerado pela página (Web Audio) fica mudo com a chave do modo
+  //    silencioso. Por isso pedimos a sessão de áudio "playback" (iOS 17+) e
+  //    tocamos o aviso por um <audio> comum (arquivo WAV gerado aqui mesmo).
+  // 2) Nada toca antes de um toque na tela "destravar" o áudio; destravamos a
+  //    cada toque até dar certo, tocando um som mudo.
+  // 3) Apps web não podem vibrar no iPhone (navigator.vibrate não existe lá).
+  // Notas: [frequência Hz, início s, duração s, volume, forma de onda].
+  const NOTAS = {
+    sino: [[880, 0, 1.0, 0.65, 'sine'], [1320, 0, 0.8, 0.25, 'sine']],
+    bipe: [0, 0.18, 0.36].map((t) => [1000, t, 0.12, 0.9, 'square']),
+    radar: [0, 1, 2, 3].map((i) => [600 + i * 120, i * 0.15, 0.12, 0.8, 'triangle']),
+    suave: [[523, 0, 0.5, 0.6, 'sine'], [659, 0.25, 0.5, 0.6, 'sine'], [784, 0.5, 0.7, 0.6, 'sine']],
+  };
+  const TAXA = 22050;
+  const onda = (tipo, fase) => {
+    const s = Math.sin(fase);
+    if (tipo === 'square') return s >= 0 ? 0.6 : -0.6;
+    if (tipo === 'triangle') return (2 / Math.PI) * Math.asin(s);
+    return s;
+  };
+  function amostras(notas) {
+    const dur = Math.max(...notas.map(([, t, d]) => t + d)) + 0.05;
+    const n = Math.ceil(dur * TAXA);
+    const x = new Float32Array(n);
+    for (const [f, t0, d, vol, tipo] of notas) {
+      const a = Math.floor(t0 * TAXA), b = Math.min(n, Math.floor((t0 + d) * TAXA));
+      for (let i = a; i < b; i++) {
+        const t = (i - a) / TAXA;
+        const env = t < 0.02 ? t / 0.02 : Math.exp((-5 * (t - 0.02)) / d); // ataque curto e queda suave
+        x[i] += vol * env * onda(tipo, 2 * Math.PI * f * t);
+      }
+    }
+    return x;
+  }
+  function wav(x) {
+    const buf = new ArrayBuffer(44 + x.length * 2);
+    const v = new DataView(buf);
+    const str = (o, txt) => { for (let i = 0; i < txt.length; i++) v.setUint8(o + i, txt.charCodeAt(i)); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, TAXA, true); v.setUint32(28, TAXA * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, 'data'); v.setUint32(40, x.length * 2, true);
+    for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 0x7fff, true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  const urls = {};
+  const urlSom = (som) => (urls[som] ??= wav(amostras(NOTAS[som] || NOTAS.sino)));
+  const urlMudo = () => (urls.mudo ??= wav(new Float32Array(Math.ceil(0.05 * TAXA))));
+
   let ctx = null;
+  let elAudio = null;
+  let destravado = false; // o <audio> já tocou depois de um toque na tela
+  function sessaoPlayback() {
+    // iOS 17+: faz o som tocar mesmo com a chave no modo silencioso.
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* sem suporte */ }
+  }
   function audio() {
     try {
       if (!ctx) {
@@ -56,28 +112,58 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
       return ctx;
     } catch { return null; }
   }
-  function tom(c, freq, inicio, dur, vol = 0.25, tipo = 'sine') {
-    const o = c.createOscillator();
-    const g = c.createGain();
-    o.type = tipo;
-    o.frequency.setValueAtTime(freq, inicio);
-    g.gain.setValueAtTime(0.0001, inicio);
-    g.gain.exponentialRampToValueAtTime(vol, inicio + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, inicio + dur);
-    o.connect(g).connect(c.destination);
-    o.start(inicio);
-    o.stop(inicio + dur + 0.05);
-  }
-  const PADROES = {
-    sino: (c, t) => { tom(c, 880, t, 1.0, 0.3); tom(c, 1320, t, 0.8, 0.12); },
-    bipe: (c, t) => { for (let i = 0; i < 3; i++) tom(c, 1000, t + i * 0.18, 0.12, 0.2, 'square'); },
-    radar: (c, t) => { for (let i = 0; i < 4; i++) tom(c, 600 + i * 120, t + i * 0.15, 0.12, 0.25, 'triangle'); },
-    suave: (c, t) => { tom(c, 523, t, 0.5, 0.2); tom(c, 659, t + 0.25, 0.5, 0.2); tom(c, 784, t + 0.5, 0.7, 0.2); },
-  };
-  function tocarUmaVez(som) {
+  // Chamado em todo toque na tela até o áudio estar liberado.
+  function destravar() {
+    sessaoPlayback();
     const c = audio();
-    if (c) (PADROES[som] || PADROES.sino)(c, c.currentTime + 0.02);
-    if (navigator.vibrate) navigator.vibrate(300);
+    if (c) {
+      try { // som mudo pelo Web Audio (destrava o contexto no iPhone)
+        const b = c.createBuffer(1, 1, 22050);
+        const src = c.createBufferSource();
+        src.buffer = b; src.connect(c.destination); src.start(0);
+      } catch { /* ignora */ }
+    }
+    if (destravado) return;
+    try {
+      if (!elAudio) {
+        elAudio = new Audio();
+        elAudio.setAttribute('playsinline', '');
+        elAudio.preload = 'auto';
+      }
+      elAudio.src = urlMudo();
+      const r = elAudio.play();
+      const ok = () => { if (!destravado) { destravado = true; if (abaAtual() === 'academia') render(); } };
+      if (r && r.then) r.then(ok).catch(() => {}); else ok();
+    } catch { /* tenta de novo no próximo toque */ }
+  }
+  function tocarWebAudio(som) {
+    const c = audio();
+    if (!c) return;
+    const t0 = c.currentTime + 0.02;
+    for (const [f, t, d, vol, tipo] of NOTAS[som] || NOTAS.sino) {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = tipo;
+      o.frequency.setValueAtTime(f, t0 + t);
+      g.gain.setValueAtTime(0.0001, t0 + t);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + t + d);
+      o.connect(g).connect(c.destination);
+      o.start(t0 + t);
+      o.stop(t0 + t + d + 0.05);
+    }
+  }
+  function tocarUmaVez(som) {
+    sessaoPlayback();
+    if (elAudio && destravado) {
+      elAudio.src = urlSom(som);
+      elAudio.currentTime = 0;
+      const r = elAudio.play();
+      if (r && r.catch) r.catch(() => tocarWebAudio(som)); // se o <audio> falhar, tenta pelo Web Audio
+    } else {
+      tocarWebAudio(som);
+    }
+    if ('vibrate' in navigator) { try { navigator.vibrate([400, 200, 400]); } catch { /* sem suporte */ } }
   }
   let laco = null;
   let fimLaco = 0;
@@ -89,25 +175,50 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
       tocarUmaVez(fila[0].som);
     };
     passo();
-    laco = setInterval(passo, 1500);
+    laco = setInterval(passo, 1800);
   }
-  function pararSom() { clearInterval(laco); laco = null; }
+  function pararSom() {
+    clearInterval(laco);
+    laco = null;
+    try { if (elAudio) elAudio.pause(); } catch { /* ignora */ }
+  }
 
   // ---------- tela ligada (Wake Lock, quando o aparelho permite) ----------
+  // Com a tela apagada, o iPhone congela o app e nenhum som toca: por isso a
+  // tela fica ligada enquanto há timer rodando, e a tela avisa se não deu.
   let trava = null;
+  let estadoTela = null; // 'ligada' | 'falhou' | 'sem-suporte' | null
   async function atualizarTela() {
     const a = A();
     const precisa = a.telaLigada && document.visibilityState === 'visible'
       && (a.timers.some((t) => t.estado === 'rodando') || rodando(a.cronometro));
-    try {
-      if (precisa && !trava && 'wakeLock' in navigator) {
+    const antes = estadoTela;
+    if (!precisa) {
+      estadoTela = null;
+      if (trava) { try { await trava.release(); } catch { /* ignora */ } trava = null; }
+    } else if (!('wakeLock' in navigator)) {
+      estadoTela = 'sem-suporte';
+    } else if (!trava) {
+      try {
         trava = await navigator.wakeLock.request('screen');
         trava.addEventListener('release', () => { trava = null; });
-      } else if (!precisa && trava) {
-        await trava.release();
-        trava = null;
-      }
-    } catch { trava = null; }
+        estadoTela = 'ligada';
+      } catch { trava = null; estadoTela = 'falhou'; }
+    }
+    if (estadoTela !== antes && abaAtual() === 'academia') render();
+  }
+  // Faixa com o que falta para o aviso tocar (som travado ou tela que pode apagar).
+  function avisoSom() {
+    const a = A();
+    const ativo = a.timers.some((t) => t.estado === 'rodando') || a.alarmes.some((x) => x.ativo);
+    if (!ativo) return '';
+    const itens = [];
+    if (!destravado) itens.push('<strong>Toque em qualquer lugar da tela</strong> para liberar o som do aviso (o iPhone exige um toque cada vez que o app é aberto).');
+    if (a.timers.some((t) => t.estado === 'rodando') && (estadoTela === 'falhou' || estadoTela === 'sem-suporte' || !a.telaLigada)) {
+      itens.push('O app não conseguiu manter a tela ligada. Se a tela apagar, o aviso não toca: em Ajustes do iPhone → Tela e Brilho → Bloqueio Automático, use um tempo maior durante o treino.');
+    }
+    if (!itens.length) return '';
+    return `<section class="faixa faixa-aviso" role="status">${itens.map((t) => `<span>${t}</span>`).join('')}</section>`;
   }
 
   // ---------- aviso em tela cheia (tempo esgotado / alarme) ----------
@@ -231,6 +342,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
         <div class="acoes"><label class="campo campo-inline"><input type="text" data-acad="atalho-novo" placeholder="ex.: 1:30" aria-label="Novo atalho (minutos:segundos)"></label>
           <button class="btn btn-contorno" data-acao="acad-atalho-add">Adicionar</button></div></div>
       <label class="check"><input type="checkbox" data-acad="tela-ligada" ${a.telaLigada ? 'checked' : ''}> Manter a tela ligada enquanto um temporizador ou o cronômetro estiver rodando</label>
+      <p class="suave">Não ouviu o teste? Aumente o volume do iPhone. Em iPhones com iOS mais antigo que o 17, tire também a chave lateral do modo silencioso. Apps web não conseguem vibrar no iPhone; por isso o aviso pisca na tela.</p>
       <div class="acoes acoes-espaco"><button class="btn btn-contorno" data-acao="acad-testar-som">Testar som</button>
         <button class="btn btn-primario" data-acao="acad-ajustes">Fechar</button></div>
     </section>`;
@@ -350,6 +462,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
       <h1 class="titulo-grande">Temporizadores</h1>
       ${seletorSecao()}
       ${ui.ajustes ? ajustes() : ''}
+      ${avisoSom()}
       ${a.timers.length ? `<div class="lista-plana">${a.timers.map((t) => linhaTimer(t, agora)).join('')}</div>` : ''}
       ${vazio ? `<div class="vazio-grande"><p>Nenhum temporizador ainda.</p>
         <button class="btn btn-primario" data-acao="acad-novo">${ic('mais', 18)} Novo temporizador</button></div>` : ''}
@@ -430,6 +543,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
       <h1 class="titulo-grande">Alarmes</h1>
       ${seletorSecao()}
       ${ui.ajustes ? ajustes() : ''}
+      ${avisoSom()}
       ${ui.alarme ? formAlarme() : ''}
       ${lista ? `<div class="lista-plana">${lista}</div>` : ui.alarme ? '' : '<p class="vazio">Nenhum alarme. Toque em + para criar.</p>'}
       <section class="faixa faixa-aviso"><strong>O alarme só toca com o app aberto</strong>
@@ -454,7 +568,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
   function iniciarTimer(ms, rotulo, som) {
     const a = A();
     const agora = Date.now();
-    audio(); // destrava o som no iPhone (precisa de um toque)
+    destravar(); // destrava o som no iPhone (precisa de um toque)
     a.timers = [novoTimer(ms, rotulo, som, agora), ...a.timers];
     a.recentes = adicionarRecente(a.recentes, ms, rotulo, som, agora);
     ui.novo = false; // a janela some depois de iniciar
@@ -487,9 +601,9 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
   const acoes = {
     'acad-aba': (el) => { A().aba = el.dataset.v; ui.editando = false; ui.sel.clear(); ui.detalhe = null; ui.novo = false; persistir(); },
     'acad-ajustes': () => { ui.ajustes = !ui.ajustes; },
-    'acad-testar-som': () => tocarUmaVez(A().padrao.som),
+    'acad-testar-som': () => { destravar(); setTimeout(() => tocarUmaVez(A().padrao.som), 120); },
     'acad-dur': (el) => ajustarDuracao(el.dataset.pref, el.dataset.k, Number(el.dataset.d)),
-    'acad-novo': () => { ui.novo = true; ui.rascunho = null; ui.editando = false; ui.sel.clear(); audio(); },
+    'acad-novo': () => { ui.novo = true; ui.rascunho = null; ui.editando = false; ui.sel.clear(); destravar(); },
     'acad-novo-fechar': () => { ui.novo = false; },
     'acad-iniciar': () => {
       lerTodasRodas(); // garante o valor de uma roda que ainda estava parando
@@ -577,7 +691,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     },
     'acad-alarme-ligar': (el) => {
       const a = A();
-      audio();
+      destravar();
       a.alarmes = a.alarmes.map((x) => (x.id === el.dataset.id ? { ...x, ativo: !x.ativo, soneca: null } : x));
       persistir();
     },
@@ -692,7 +806,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     } else {
       a.alarmes = [...a.alarmes, novoAlarme(dados, Date.now())];
     }
-    audio();
+    destravar();
     ui.alarme = null;
     persistir();
     render();
@@ -704,7 +818,10 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     if (iniciado) return; // "Tentar de novo" chama iniciar() outra vez
     iniciado = true;
     A();
-    document.addEventListener('pointerdown', () => { if (!ctx) audio(); }, { passive: true });
+    // Destrava o som a cada toque até dar certo (e retoma o Web Audio se o iPhone o suspendeu).
+    const aoTocar = () => { if (!destravado || !ctx || ctx.state !== 'running') destravar(); };
+    document.addEventListener('pointerdown', aoTocar, { passive: true });
+    document.addEventListener('touchend', aoTocar, { passive: true });
     document.addEventListener('scroll', aoRolar, true); // rolagem não borbulha: captura
     document.addEventListener('keydown', aoTeclar);
     document.addEventListener('visibilitychange', () => { tick(); atualizarTela(); });
