@@ -10,6 +10,7 @@ import {
   diasDesdeUltimoPeso, variacaoPeso, relatorioSemana,
 } from './bemestar.js';
 import { carregar, salvar, importar, chaveData, dataDeChave, somarDias, PERFIL_PADRAO } from './armazenamento.js';
+import { criarAcademia } from './academia-tela.js';
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const DIAS_LONGOS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -116,6 +117,7 @@ const ICONES = {
   historico: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2',
   alimentos: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   perfil: 'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
+  academia: 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',
   esq: 'M15 6l-6 6 6 6',
   dir: 'M9 6l6 6-6 6',
   baixo: 'M6 9l6 6 6-6',
@@ -745,8 +747,15 @@ function telaPerfil() {
   </div>`;
 }
 
-const TELAS = { hoje: telaHoje, analise: telaAnalise, historico: telaHistorico, alimentos: telaAlimentos, perfil: telaPerfil };
-const ABAS = [['hoje', 'Hoje'], ['analise', 'Análise'], ['historico', 'Histórico'], ['alimentos', 'Alimentos'], ['perfil', 'Perfil']];
+// Aba Academia (alarmes, cronômetro, temporizadores) vive em academia-tela.js.
+const academia = criarAcademia({
+  estado: () => est, persistir, render: () => render(), abaAtual: () => ui.aba, esc,
+});
+const TELAS = {
+  hoje: telaHoje, analise: telaAnalise, historico: telaHistorico, alimentos: telaAlimentos,
+  academia: () => academia.tela(), perfil: telaPerfil,
+};
+const ABAS = [['hoje', 'Hoje'], ['analise', 'Análise'], ['historico', 'Histórico'], ['alimentos', 'Alimentos'], ['academia', 'Academia'], ['perfil', 'Perfil']];
 
 function render() {
   if (ui.erro) {
@@ -943,6 +952,7 @@ const ACOES = {
   importar: () => document.getElementById('arquivo-backup')?.click(),
   recarregar: () => { ui.erro = null; iniciar(); },
 };
+Object.assign(ACOES, academia.acoes);
 
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-acao]');
@@ -962,6 +972,7 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', async (e) => {
   const el = e.target;
+  if (academia.aoMudar(el)) return;
   if (el.matches('[data-qtd]')) setQtd(el.dataset.qtd, num(el.value));
   else if (el.matches('[data-perfil]')) setPerfil(el.dataset.perfil, num(el.value) || PERFIL_PADRAO[el.dataset.perfil]);
   else if (el.matches('[data-treino-min]')) {
@@ -991,6 +1002,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('submit', (e) => {
+  if (e.target.id === 'form-alarme') { e.preventDefault(); academia.aoEnviar(e.target); return; }
   if (e.target.id === 'form-refeicao') {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -1055,6 +1067,7 @@ async function iniciar() {
     ui.erro = `Verifique a internet e tente de novo (${err.message}).`;
   }
   render();
+  academia.iniciar();
 }
 
 if ('serviceWorker' in navigator) {
