@@ -1,28 +1,46 @@
 // Aba Academia: telas de Alarmes, Cronômetro e Temporizadores, som, tela ligada e
 // avisos. A lógica de tempo fica em academia.js (pura e testada).
+// Layout inspirado no app Relógio do iPhone (lista, janela de novo timer com
+// rodas, atalhos em círculos, detalhe com anel grande), com as cores do app.
 import {
   SONS, DIAS_CURTOS, SONECA_MS, normalizarAcademia, msDe, hmsDe, formatarTimer, formatarCrono,
   textoDuracao, novoTimer, restante, progresso, pausarTimer, retomarTimer, somarTempo,
   verificarTimers, adicionarRecente, apagarRecentes, decorrido, rodando, iniciarCrono, pararCrono,
   zerarCrono, voltaAtual, marcarVolta, extremosVoltas, textoRepetir, verificarAlarmes,
-  proximoDisparo, ordenarAlarmes, novoAlarme,
+  proximoDisparo, ordenarAlarmes, novoAlarme, lerDuracao, rotuloAtalho, adicionarAtalho,
 } from './academia.js';
 
 const TITULOS = { alarmes: 'Alarmes', cronometro: 'Cronômetro', temporizadores: 'Temporizadores' };
 const LIMITES = { h: 23, m: 59, s: 59 };
-const R = 52;
-const CIRC = 2 * Math.PI * R;
+const ALTURA_RODA = 40; // px de cada número na roda
+const ANEL = { pequeno: { r: 20, w: 4, caixa: 48 }, grande: { r: 120, w: 10, caixa: 260 } };
 const d2 = (n) => String(n).padStart(2, '0');
-const PLAY = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
+const circ = (r) => 2 * Math.PI * r;
+
+const I = {
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  ajustes: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"/>',
+  voltar: '<path d="M15 6l-6 6 6 6"/>',
+  sino: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  relogio: '<path d="M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 8v4l3 2"/>',
+};
+const ic = (nome, t = 22) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[nome]}</svg>`;
+const PLAY = (t = 22) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>`;
+const PAUSA = (t = 18) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>`;
 
 export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
   // Estado salvo (no aparelho) e estado só da tela.
   const A = () => {
     const e = estado();
-    if (!e.academia || !e.academia.cronometro) e.academia = normalizarAcademia(e.academia);
+    if (!e.academia || !e.academia.cronometro || !e.academia.atalhos) e.academia = normalizarAcademia(e.academia);
     return e.academia;
   };
-  const ui = { editando: false, sel: new Set(), rascunho: null, alarme: null, ajustes: false };
+  const ui = {
+    editando: false, sel: new Set(), rascunho: null, alarme: null, ajustes: false,
+    novo: false, // janela "Novo temporizador" aberta
+    detalhe: null, // id do timer aberto em tela cheia
+  };
   const fila = []; // avisos tocando agora: { tipo, id, rotulo, som, totalMs?, hora?, adiar? }
 
   // ---------- som (sintetizado, sem arquivos) ----------
@@ -92,8 +110,9 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     } catch { trava = null; }
   }
 
-  // ---------- aviso (tempo esgotado / alarme) ----------
+  // ---------- aviso em tela cheia (tempo esgotado / alarme) ----------
   let $alerta = null;
+  const horaAgora = () => { const d = new Date(); return `${d2(d.getHours())}:${d2(d.getMinutes())}`; };
   function desenharAlerta() {
     if (!$alerta) {
       $alerta = document.createElement('div');
@@ -103,18 +122,17 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     const x = fila[0];
     if (!x) { $alerta.hidden = true; $alerta.innerHTML = ''; return; }
     const timer = x.tipo === 'timer';
-    const botoes = timer
-      ? '<button class="btn btn-contorno" data-acao="acad-repetir">Repetir</button>'
-      : x.adiar ? '<button class="btn btn-contorno" data-acao="acad-adiar">Adiar 9 min</button>' : '';
+    const principal = timer
+      ? '<button class="pilula pilula-acento" data-acao="acad-repetir">Repetir</button>'
+      : x.adiar ? '<button class="pilula pilula-acento" data-acao="acad-adiar">Adiar 9 min</button>' : '';
     $alerta.hidden = false;
-    $alerta.innerHTML = `<div class="alerta-fundo" role="alertdialog" aria-modal="true" aria-labelledby="alerta-titulo">
-      <div class="alerta-caixa">
-        <p class="rotulo">${timer ? 'Temporizador' : 'Alarme'}</p>
-        <h1 id="alerta-titulo">${timer ? 'Tempo esgotado' : esc(x.hora)}</h1>
-        <p>${esc(x.rotulo)}</p>
-        <div class="alerta-botoes">${botoes}<button class="btn btn-primario" data-acao="acad-parar">Parar</button></div>
-        ${fila.length > 1 ? `<p class="suave">mais ${fila.length - 1} aviso${fila.length > 2 ? 's' : ''}</p>` : ''}
-      </div></div>`;
+    $alerta.innerHTML = `<div class="alerta-tela" role="alertdialog" aria-modal="true" aria-labelledby="alerta-titulo" aria-describedby="alerta-tipo">
+      <p class="alerta-tipo" id="alerta-tipo">${ic(timer ? 'relogio' : 'sino', 20)} ${timer ? 'Temporizador' : 'Alarme'}${x.rotulo ? ` · ${esc(x.rotulo)}` : ''}</p>
+      <div class="alerta-hora" id="alerta-titulo">${timer ? horaAgora() : esc(x.hora)}</div>
+      <p class="alerta-sub">${timer ? 'Tempo esgotado' : '&nbsp;'}</p>
+      <div class="alerta-pilha">${principal}<button class="pilula pilula-cinza" data-acao="acad-parar">Parar</button></div>
+      ${fila.length > 1 ? `<p class="suave">mais ${fila.length - 1} aviso${fila.length > 2 ? 's' : ''}</p>` : ''}
+    </div>`;
     $alerta.querySelector('[data-acao="acad-parar"]')?.focus();
   }
 
@@ -128,7 +146,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
       a.timers = rt.timers;
       mudou = true;
       for (const { timer: t, tocar } of rt.acabaram) {
-        if (tocar) fila.push({ tipo: 'timer', id: t.id, rotulo: t.rotulo || 'Temporizador', som: t.som, totalMs: t.totalMs });
+        if (tocar) fila.push({ tipo: 'timer', id: t.id, rotulo: t.rotulo || '', som: t.som, totalMs: t.totalMs });
       }
     }
     const ra = verificarAlarmes(a.alarmes, new Date(agora));
@@ -153,13 +171,12 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     const a = A();
     for (const el of document.querySelectorAll('[data-tick]')) {
       const [tipo, id] = el.dataset.tick.split(':');
-      if (tipo === 't' || tipo === 'anel') {
-        const t = a.timers.find((x) => x.id === id);
-        if (!t) continue;
-        if (tipo === 't') el.textContent = formatarTimer(restante(t, agora));
-        else el.style.strokeDashoffset = (CIRC * (1 - progresso(t, agora))).toFixed(1);
-      } else if (tipo === 'crono') el.textContent = formatarCrono(decorrido(a.cronometro, agora));
-      else if (tipo === 'volta') el.textContent = formatarCrono(voltaAtual(a.cronometro, agora));
+      if (tipo === 'crono') { el.textContent = formatarCrono(decorrido(a.cronometro, agora)); continue; }
+      if (tipo === 'volta') { el.textContent = formatarCrono(voltaAtual(a.cronometro, agora)); continue; }
+      const t = a.timers.find((x) => x.id === id);
+      if (!t) continue;
+      if (tipo === 't') el.textContent = formatarTimer(restante(t, agora));
+      else if (tipo === 'anel') el.style.strokeDashoffset = (Number(el.dataset.circ) * (1 - progresso(t, agora))).toFixed(1);
     }
   }
 
@@ -171,7 +188,24 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     }
     return ui.rascunho;
   }
-  const selectSom = (atributos, atual) => `<select ${atributos}>${SONS.map((s) => `<option value="${s.id}"${s.id === atual ? ' selected' : ''}>${s.nome}</option>`).join('')}</select>`;
+  const opcoesSom = (atual) => SONS.map((s) => `<option value="${s.id}"${s.id === atual ? ' selected' : ''}>${s.nome}</option>`).join('');
+  const nomeSom = (id) => SONS.find((s) => s.id === id)?.nome ?? 'Sino';
+
+  function anel(t, agora, tam, conteudo = '') {
+    const { r, w, caixa } = ANEL[tam];
+    const c = circ(r);
+    const meio = caixa / 2;
+    return `<svg class="anel anel-${tam}" viewBox="0 0 ${caixa} ${caixa}" aria-hidden="true">
+        <circle cx="${meio}" cy="${meio}" r="${r}" class="anel-trilho" stroke-width="${w}"/>
+        <circle cx="${meio}" cy="${meio}" r="${r}" class="anel-barra" stroke-width="${w}" data-tick="anel:${t.id}" data-circ="${c.toFixed(2)}"
+          style="stroke-dasharray:${c.toFixed(2)};stroke-dashoffset:${(c * (1 - progresso(t, agora))).toFixed(1)}"/></svg>${conteudo}`;
+  }
+
+  // Barra do topo: ações à esquerda e à direita (como no Relógio do iPhone).
+  function barraTopo(esq, dir) {
+    return `<div class="barra-topo"><div class="barra-lado">${esq}</div><div class="barra-lado barra-dir">${dir}</div></div>`;
+  }
+  const botaoAjustes = () => `<button class="icone-btn" data-acao="acad-ajustes" aria-expanded="${ui.ajustes}" aria-label="Ajustes da Academia">${ic('ajustes')}</button>`;
 
   function seletorDuracao(pref, v) {
     const col = (k, nome) => `<div class="dur-col">
@@ -184,85 +218,144 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
   function ajustes() {
     const a = A();
     return `<section class="cartao">
-      <h2>Ajustes da Academia</h2>
-      <span class="suave">Todo temporizador novo já vem preenchido com estes valores.</span>
+      <div class="cartao-topo"><h2>Ajustes da Academia</h2></div>
+      <span class="suave">O temporizador novo já abre com estes valores.</span>
       ${seletorDuracao('padrao', hmsDe(a.padrao.ms))}
       <label class="campo"><span>Rótulo padrão</span><input type="text" maxlength="30" data-acad="padrao-rotulo" value="${esc(a.padrao.rotulo)}"></label>
       <div class="grade-2">
-        <label class="campo"><span>Som do temporizador</span>${selectSom('data-acad="padrao-som"', a.padrao.som)}</label>
-        <label class="campo"><span>Som do alarme</span>${selectSom('data-acad="som-alarme"', a.somAlarme)}</label>
+        <label class="campo"><span>Som do temporizador</span><select data-acad="padrao-som">${opcoesSom(a.padrao.som)}</select></label>
+        <label class="campo"><span>Som do alarme</span><select data-acad="som-alarme">${opcoesSom(a.somAlarme)}</select></label>
       </div>
+      <div class="perfil-bloco"><span>Atalhos (círculos de início rápido)</span>
+        <div class="pills">${a.atalhos.map((ms) => `<button class="pill pill-remover" data-acao="acad-atalho-tirar" data-ms="${ms}" aria-label="Tirar atalho de ${textoDuracao(ms)}">${textoDuracao(ms)} ×</button>`).join('')}</div>
+        <div class="acoes"><label class="campo campo-inline"><input type="text" data-acad="atalho-novo" placeholder="ex.: 1:30" aria-label="Novo atalho (minutos:segundos)"></label>
+          <button class="btn btn-contorno" data-acao="acad-atalho-add">Adicionar</button></div></div>
       <label class="check"><input type="checkbox" data-acad="tela-ligada" ${a.telaLigada ? 'checked' : ''}> Manter a tela ligada enquanto um temporizador ou o cronômetro estiver rodando</label>
       <div class="acoes acoes-espaco"><button class="btn btn-contorno" data-acao="acad-testar-som">Testar som</button>
         <button class="btn btn-primario" data-acao="acad-ajustes">Fechar</button></div>
     </section>`;
   }
 
-  function cartaoTimer(t, agora) {
+  // Linha de timer ativo: tempo grande + rótulo; à direita, cancelar e o anel com pausar.
+  function linhaTimer(t, agora) {
+    const rod = t.estado === 'rodando';
     const fim = t.estado === 'terminado';
-    const rodandoT = t.estado === 'rodando';
-    return `<section class="cartao timer${fim ? ' timer-fim' : ''}">
-      <div class="timer-linha">
-        <svg class="anel" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" class="anel-trilho"/>
-          <circle cx="60" cy="60" r="${R}" class="anel-barra" data-tick="anel:${t.id}" style="stroke-dasharray:${CIRC.toFixed(1)};stroke-dashoffset:${(CIRC * (1 - progresso(t, agora))).toFixed(1)}"/></svg>
-        <div class="timer-info"><span class="timer-tempo" data-tick="t:${t.id}" role="timer">${formatarTimer(restante(t, agora))}</span>
-          <span class="suave">${esc(t.rotulo || 'Temporizador')} · ${textoDuracao(t.totalMs)}${t.estado === 'pausado' ? ' · pausado' : ''}${fim ? ' · terminou' : ''}</span></div>
-      </div>
-      <div class="acoes timer-acoes">
-        <button class="btn btn-contorno" data-acao="acad-cancelar" data-id="${t.id}">${fim ? 'Fechar' : 'Cancelar'}</button>
-        ${fim ? `<button class="btn btn-primario" data-acao="acad-repetir-timer" data-id="${t.id}">Repetir</button>`
-          : `<button class="btn btn-contorno" data-acao="acad-mais1" data-id="${t.id}">+1 min</button>
-             <button class="btn ${rodandoT ? 'btn-pausar' : 'btn-primario'}" data-acao="acad-pausa" data-id="${t.id}">${rodandoT ? 'Pausar' : 'Retomar'}</button>`}
-      </div></section>`;
+    const sub = `${esc(t.rotulo || textoDuracao(t.totalMs))}${t.estado === 'pausado' ? ' · pausado' : ''}${fim ? ' · terminou' : ''}`;
+    return `<div class="linha-timer${fim ? ' timer-fim' : ''}${t.estado === 'pausado' ? ' timer-pausado' : ''}">
+      <button class="linha-timer-txt" data-acao="acad-detalhe" data-id="${t.id}" aria-label="Abrir temporizador ${esc(t.rotulo || textoDuracao(t.totalMs))}">
+        <span class="timer-tempo" data-tick="t:${t.id}" role="timer">${formatarTimer(restante(t, agora))}</span>
+        <span class="suave">${sub}</span></button>
+      <button class="circulo circulo-cinza" data-acao="acad-cancelar" data-id="${t.id}" aria-label="Cancelar">${ic('x', 18)}</button>
+      ${fim ? `<button class="circulo circulo-acento" data-acao="acad-repetir-timer" data-id="${t.id}" aria-label="Repetir">${PLAY(20)}</button>`
+        : `<button class="anel-btn" data-acao="acad-pausa" data-id="${t.id}" aria-label="${rod ? 'Pausar' : 'Retomar'}">${anel(t, agora, 'pequeno', `<span class="anel-icone">${rod ? PAUSA() : PLAY(18)}</span>`)}</button>`}
+    </div>`;
   }
 
   function linhaRecente(r, editando) {
-    const corpo = `<span class="recente-tempo">${formatarTimer(r.ms)}</span><span class="suave">${esc(r.rotulo || 'Temporizador')} · ${textoDuracao(r.ms)}</span>`;
+    const corpo = `<span class="recente-tempo">${formatarTimer(r.ms)}</span><span class="suave">${esc(r.rotulo || textoDuracao(r.ms))}</span>`;
     if (editando) {
       const marcado = ui.sel.has(r.id);
-      return `<button class="item recente${marcado ? ' item-ativo' : ''}" role="checkbox" aria-checked="${marcado}" data-acao="acad-sel" data-id="${r.id}">
+      return `<button class="linha-recente${marcado ? ' selecionado' : ''}" role="checkbox" aria-checked="${marcado}" data-acao="acad-sel" data-id="${r.id}">
         <span class="marca" aria-hidden="true">${marcado ? '✓' : ''}</span><span class="item-txt">${corpo}</span></button>`;
     }
-    return `<div class="item recente"><span class="item-txt">${corpo}</span>
-      <button class="btn-play" data-acao="acad-recente" data-id="${r.id}" aria-label="Iniciar ${esc(r.rotulo || 'temporizador')} de ${textoDuracao(r.ms)}">${PLAY}</button></div>`;
+    return `<div class="linha-recente"><span class="item-txt">${corpo}</span>
+      <button class="circulo circulo-play" data-acao="acad-recente" data-id="${r.id}" aria-label="Iniciar ${esc(r.rotulo || 'temporizador')} de ${textoDuracao(r.ms)}">${PLAY()}</button></div>`;
   }
 
-  function recentes() {
+  function secaoRecentes(compacto = false) {
     const a = A();
-    if (!a.recentes.length) {
-      return `<section class="categoria"><div class="recentes-cab"><span class="cat-nome">Recentes</span></div>
-        <p class="suave">Os temporizadores que você iniciar aparecem aqui. Depois é só tocar para começar de novo.</p></section>`;
-    }
+    if (!a.recentes.length) return '';
+    const editando = ui.editando && !compacto;
     const n = ui.sel.size;
     const todos = n === a.recentes.length;
-    return `<section class="categoria">
-      <div class="recentes-cab"><span class="cat-nome">Recentes</span>
-        <button class="btn btn-link" data-acao="acad-editar">${ui.editando ? 'Concluir' : 'Editar'}</button></div>
-      ${ui.editando ? `<div class="acoes acoes-espaco">
+    return `<section class="grupo-lista">
+      <h2 class="grupo-titulo">Recentes</h2>
+      ${editando ? `<div class="acoes acoes-espaco">
         <button class="btn btn-link" data-acao="acad-sel-tudo">${todos ? 'Desmarcar tudo' : 'Selecionar tudo'}</button>
         <button class="btn btn-perigo" data-acao="acad-apagar-sel" ${n ? '' : 'disabled'}>Apagar${n ? ` (${n})` : ''}</button></div>` : ''}
-      <div class="lista">${a.recentes.map((r) => linhaRecente(r, ui.editando)).join('')}</div>
+      <div class="lista-plana">${a.recentes.map((r) => linhaRecente(r, editando)).join('')}</div>
     </section>`;
+  }
+
+  // Rodas de rolar (horas, minutos, segundos) da janela de novo temporizador.
+  function rodas(v) {
+    const roda = (k, total, un, nome) => `<div class="roda-col">
+      <div class="roda" data-roda="${k}" tabindex="0" role="spinbutton" aria-label="${nome}" aria-valuemin="0" aria-valuemax="${total - 1}" aria-valuenow="${v[k]}">
+        ${Array.from({ length: total }, (_, i) => `<div class="roda-item">${i}</div>`).join('')}</div>
+      <span class="roda-un" aria-hidden="true">${un}</span></div>`;
+    return `<div class="rodas"><div class="roda-faixa" aria-hidden="true"></div>
+      ${roda('h', 24, 'h', 'Horas')}${roda('m', 60, 'min', 'Minutos')}${roda('s', 60, 's', 'Segundos')}</div>`;
+  }
+  // Depois de desenhar, posiciona cada roda no valor do rascunho.
+  function posicionarRodas() {
+    const r = ui.rascunho;
+    if (!r) return;
+    for (const el of document.querySelectorAll('[data-roda]')) el.scrollTop = (r[el.dataset.roda] || 0) * ALTURA_RODA;
+  }
+
+  function janelaNovo() {
+    const a = A();
+    const r = rascunho();
+    const total = msDe(r.h, r.m, r.s);
+    return `<div class="folha-fundo" data-acao="acad-novo-fechar"></div>
+    <section class="folha" role="dialog" aria-modal="true" aria-labelledby="folha-titulo">
+      <div class="folha-topo">
+        <button class="circulo circulo-cinza" data-acao="acad-novo-fechar" aria-label="Fechar">${ic('x', 18)}</button>
+        <h2 id="folha-titulo">Temporizador</h2>
+        <button class="circulo circulo-acento" data-acao="acad-iniciar" id="acad-btn-iniciar" aria-label="Iniciar" ${total > 0 ? '' : 'disabled'}>${PLAY(20)}</button>
+      </div>
+      ${rodas(r)}
+      <div class="grupo-campos">
+        <label class="linha-campo"><span>Rótulo</span><input type="text" maxlength="30" data-acad="novo-rotulo" value="${esc(r.rotulo)}" placeholder="Temporizador"></label>
+        <label class="linha-campo"><span>Ao terminar</span><select data-acad="novo-som">${opcoesSom(r.som)}</select></label>
+      </div>
+      ${a.atalhos.length ? `<section class="grupo-lista"><h2 class="grupo-titulo">Atalhos</h2>
+        <div class="atalhos">${a.atalhos.map((ms) => { const x = rotuloAtalho(ms); return `<button class="atalho" data-acao="acad-atalho" data-ms="${ms}" aria-label="Iniciar ${textoDuracao(ms)}"><b>${x.valor}</b><span>${x.unidade}</span></button>`; }).join('')}</div></section>` : ''}
+      ${secaoRecentes(true)}
+    </section>`;
+  }
+
+  function telaDetalhe(t) {
+    const agora = Date.now();
+    const rod = t.estado === 'rodando';
+    const fim = t.estado === 'terminado';
+    const quandoTermina = rod ? new Date(t.fimEm) : null;
+    return `${barraTopo(`<button class="btn btn-link btn-voltar" data-acao="acad-detalhe-fechar">${ic('voltar', 20)} Temporizadores</button>`, '')}
+      <h1 class="titulo-centro">${esc(t.rotulo || textoDuracao(t.totalMs))}</h1>
+      <div class="detalhe-anel">${anel(t, agora, 'grande', `<div class="detalhe-centro">
+          <span class="detalhe-fim">${quandoTermina ? `${ic('sino', 16)} ${d2(quandoTermina.getHours())}:${d2(quandoTermina.getMinutes())}` : fim ? 'terminou' : 'pausado'}</span>
+          <span class="detalhe-tempo" data-tick="t:${t.id}" role="timer">${formatarTimer(restante(t, agora))}</span></div>`)}</div>
+      <div class="crono-botoes">
+        <button class="redondo" data-acao="acad-cancelar" data-id="${t.id}">Cancelar</button>
+        ${fim ? `<button class="redondo redondo-iniciar" data-acao="acad-repetir-timer" data-id="${t.id}">Repetir</button>`
+          : `<button class="redondo ${rod ? 'redondo-pausa' : 'redondo-iniciar'}" data-acao="acad-pausa" data-id="${t.id}">${rod ? 'Pausar' : 'Retomar'}</button>`}
+      </div>
+      <div class="grupo-campos">
+        <label class="linha-campo"><span>Rótulo</span><input type="text" maxlength="30" data-acad="timer-rotulo" data-id="${t.id}" value="${esc(t.rotulo)}" placeholder="Temporizador"></label>
+        <label class="linha-campo"><span>Ao terminar</span><select data-acad="timer-som" data-id="${t.id}">${opcoesSom(t.som)}</select></label>
+      </div>
+      ${fim ? '' : `<button class="btn btn-contorno btn-largo" data-acao="acad-mais1" data-id="${t.id}">+1 min</button>`}`;
   }
 
   function telaTimers() {
     const a = A();
     const agora = Date.now();
-    const r = rascunho();
-    const total = msDe(r.h, r.m, r.s);
-    return `${a.timers.length ? `<div class="lista">${a.timers.map((t) => cartaoTimer(t, agora)).join('')}</div>` : ''}
-      <section class="cartao">
-        <div class="cartao-topo"><h2>Novo temporizador</h2>
-          <button class="btn btn-link" data-acao="acad-rascunho-padrao">Usar padrão</button></div>
-        ${seletorDuracao('novo', r)}
-        <div class="grade-2">
-          <label class="campo"><span>Rótulo</span><input type="text" maxlength="30" data-acad="novo-rotulo" value="${esc(r.rotulo)}" placeholder="Temporizador"></label>
-          <label class="campo"><span>Som</span>${selectSom('data-acad="novo-som"', r.som)}</label>
-        </div>
-        <button class="btn btn-primario btn-largo btn-iniciar" data-acao="acad-iniciar" ${total > 0 ? '' : 'disabled'}>Iniciar${total > 0 ? ` · ${formatarTimer(total)}` : ''}</button>
-      </section>
-      ${recentes()}
-      <p class="rodape">O tempo continua contando com o app fechado, mas o som só toca com o app aberto.</p>`;
+    const det = ui.detalhe && a.timers.find((t) => t.id === ui.detalhe);
+    if (det) return telaDetalhe(det);
+    ui.detalhe = null;
+    const vazio = !a.timers.length && !a.recentes.length;
+    return `${barraTopo(
+      a.recentes.length ? `<button class="btn btn-link" data-acao="acad-editar">${ui.editando ? 'Concluir' : 'Editar'}</button>` : '',
+      `${botaoAjustes()}<button class="icone-btn" data-acao="acad-novo" aria-label="Novo temporizador">${ic('mais', 26)}</button>`)}
+      <h1 class="titulo-grande">Temporizadores</h1>
+      ${seletorSecao()}
+      ${ui.ajustes ? ajustes() : ''}
+      ${a.timers.length ? `<div class="lista-plana">${a.timers.map((t) => linhaTimer(t, agora)).join('')}</div>` : ''}
+      ${vazio ? `<div class="vazio-grande"><p>Nenhum temporizador ainda.</p>
+        <button class="btn btn-primario" data-acao="acad-novo">${ic('mais', 18)} Novo temporizador</button></div>` : ''}
+      ${secaoRecentes()}
+      <p class="rodape">O tempo continua contando com o app fechado, mas o som só toca com o app aberto.</p>
+      ${ui.novo ? janelaNovo() : ''}`;
   }
 
   function telaCrono() {
@@ -285,10 +378,13 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
         : '<button class="redondo" disabled>Volta</button>';
     const dir = rod ? '<button class="redondo redondo-parar" data-acao="acad-crono">Parar</button>'
       : `<button class="redondo redondo-iniciar" data-acao="acad-crono">${dec > 0 ? 'Retomar' : 'Iniciar'}</button>`;
-    return `<section class="cartao crono">
-        <div class="crono-display" data-tick="crono" role="timer">${formatarCrono(dec)}</div>
-        <div class="crono-botoes">${esq}${dir}</div></section>
-      ${linhas.length ? `<section class="cartao voltas">${linhas.join('')}</section>` : ''}`;
+    return `${barraTopo('', botaoAjustes())}
+      <h1 class="titulo-grande">Cronômetro</h1>
+      ${seletorSecao()}
+      ${ui.ajustes ? ajustes() : ''}
+      <div class="crono-display" data-tick="crono" role="timer">${formatarCrono(dec)}</div>
+      <div class="crono-botoes">${esq}${dir}</div>
+      ${linhas.length ? `<div class="lista-plana voltas">${linhas.join('')}</div>` : ''}`;
   }
 
   function quando(d, agora) {
@@ -308,7 +404,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
       <label class="campo"><span>Nome</span><input type="text" name="rotulo" maxlength="30" value="${esc(f.rotulo)}" placeholder="Alarme"></label>
       <div class="perfil-bloco" role="group" aria-label="Repetir"><span>Repetir · ${textoRepetir(f.dias)}</span>
         <div class="dias">${DIAS_CURTOS.map((d, i) => `<button type="button" class="pill" data-acao="acad-alarme-dia" data-v="${i}" aria-pressed="${f.dias.includes(i)}">${d}</button>`).join('')}</div></div>
-      <label class="campo"><span>Som</span>${selectSom('name="som"', f.som)}</label>
+      <label class="campo"><span>Som</span><select name="som">${opcoesSom(f.som)}</select></label>
       <label class="check"><input type="checkbox" name="adiar" ${f.adiar ? 'checked' : ''}> Permitir adiar (soneca de 9 min)</label>
       <div class="acoes acoes-espaco">
         ${novo ? '<span></span>' : '<button type="button" class="btn btn-texto-perigo" data-acao="acad-alarme-apagar">Apagar</button>'}
@@ -323,30 +419,35 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     const agora = new Date();
     const lista = ordenarAlarmes(a.alarmes).map((al) => {
       const p = proximoDisparo(al, agora);
-      return `<div class="item alarme${al.ativo ? '' : ' alarme-off'}">
+      return `<div class="linha-alarme${al.ativo ? '' : ' alarme-off'}">
         <button class="alarme-txt" data-acao="acad-alarme-editar" data-id="${al.id}" aria-label="Editar alarme das ${al.hora}">
           <span class="alarme-hora">${al.hora}</span>
           <span class="suave">${esc(al.rotulo || 'Alarme')} · ${textoRepetir(al.dias)}${p ? ` · toca ${quando(p, agora)}` : ''}</span></button>
         <button class="interruptor" role="switch" aria-checked="${al.ativo}" data-acao="acad-alarme-ligar" data-id="${al.id}" aria-label="Alarme das ${al.hora}"><span></span></button>
       </div>`;
     }).join('');
-    return `${ui.alarme ? formAlarme() : '<button class="btn btn-primario btn-largo" data-acao="acad-alarme-novo">+ Novo alarme</button>'}
-      ${lista ? `<div class="lista">${lista}</div>` : ui.alarme ? '' : '<p class="vazio">Nenhum alarme.</p>'}
+    return `${barraTopo('', `${botaoAjustes()}<button class="icone-btn" data-acao="acad-alarme-novo" aria-label="Novo alarme">${ic('mais', 26)}</button>`)}
+      <h1 class="titulo-grande">Alarmes</h1>
+      ${seletorSecao()}
+      ${ui.ajustes ? ajustes() : ''}
+      ${ui.alarme ? formAlarme() : ''}
+      ${lista ? `<div class="lista-plana">${lista}</div>` : ui.alarme ? '' : '<p class="vazio">Nenhum alarme. Toque em + para criar.</p>'}
       <section class="faixa faixa-aviso"><strong>O alarme só toca com o app aberto</strong>
         <span>Apps instalados pela web no iPhone não conseguem tocar com o app fechado ou a tela bloqueada. Para acordar, use o Relógio do iPhone; aqui ele serve para avisos durante o treino, com o app aberto.</span></section>`;
   }
 
-  function tela() {
+  function seletorSecao() {
     const a = A();
     const seg = (id, nome) => `<button data-acao="acad-aba" data-v="${id}" aria-pressed="${a.aba === id}">${nome}</button>`;
-    return `<div class="tela">
-      <div class="cab-academia"><div><p class="rotulo">Academia</p><h1>${TITULOS[a.aba]}</h1></div>
-        <button class="btn btn-contorno" data-acao="acad-ajustes" aria-expanded="${ui.ajustes}">Ajustes</button></div>
-      <div class="seg seg-3" role="group" aria-label="Seção da Academia">
-        ${seg('alarmes', 'Alarmes')}${seg('cronometro', 'Cronômetro')}${seg('temporizadores', 'Temporizador')}</div>
-      ${ui.ajustes ? ajustes() : ''}
-      ${a.aba === 'alarmes' ? telaAlarmes() : a.aba === 'cronometro' ? telaCrono() : telaTimers()}
-    </div>`;
+    return `<div class="seg seg-3" role="group" aria-label="Seção da Academia">
+      ${seg('alarmes', 'Alarmes')}${seg('cronometro', 'Cronômetro')}${seg('temporizadores', 'Temporizador')}</div>`;
+  }
+
+  function tela() {
+    const a = A();
+    if (ui.novo) setTimeout(posicionarRodas, 0);
+    const corpo = a.aba === 'alarmes' ? telaAlarmes() : a.aba === 'cronometro' ? telaCrono() : telaTimers();
+    return `<div class="tela tela-academia" aria-label="Academia · ${TITULOS[a.aba]}">${corpo}</div>`;
   }
 
   // ---------- ações ----------
@@ -356,6 +457,8 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     audio(); // destrava o som no iPhone (precisa de um toque)
     a.timers = [novoTimer(ms, rotulo, som, agora), ...a.timers];
     a.recentes = adicionarRecente(a.recentes, ms, rotulo, som, agora);
+    ui.novo = false; // a janela some depois de iniciar
+    ui.rascunho = null; // e o próximo novo volta ao padrão
     persistir();
     atualizarTela();
   }
@@ -382,27 +485,44 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
   }
 
   const acoes = {
-    'acad-aba': (el) => { A().aba = el.dataset.v; ui.editando = false; ui.sel.clear(); persistir(); },
+    'acad-aba': (el) => { A().aba = el.dataset.v; ui.editando = false; ui.sel.clear(); ui.detalhe = null; ui.novo = false; persistir(); },
     'acad-ajustes': () => { ui.ajustes = !ui.ajustes; },
     'acad-testar-som': () => tocarUmaVez(A().padrao.som),
     'acad-dur': (el) => ajustarDuracao(el.dataset.pref, el.dataset.k, Number(el.dataset.d)),
-    'acad-rascunho-padrao': () => { ui.rascunho = null; },
+    'acad-novo': () => { ui.novo = true; ui.rascunho = null; ui.editando = false; ui.sel.clear(); audio(); },
+    'acad-novo-fechar': () => { ui.novo = false; },
     'acad-iniciar': () => {
+      lerTodasRodas(); // garante o valor de uma roda que ainda estava parando
       const r = rascunho();
       const ms = msDe(r.h, r.m, r.s);
-      if (ms <= 0) return;
-      iniciarTimer(ms, r.rotulo.trim(), r.som);
-      ui.rascunho = null; // o próximo temporizador novo volta ao padrão
+      if (ms > 0) iniciarTimer(ms, r.rotulo.trim(), r.som);
     },
+    'acad-atalho': (el) => {
+      const a = A();
+      const r = rascunho();
+      iniciarTimer(Number(el.dataset.ms), (r.rotulo || a.padrao.rotulo || '').trim(), r.som || a.padrao.som);
+    },
+    'acad-atalho-add': () => {
+      const a = A();
+      const campo = document.querySelector('[data-acad="atalho-novo"]');
+      const ms = lerDuracao(campo?.value);
+      if (!ms) { campo?.focus(); return; }
+      a.atalhos = adicionarAtalho(a.atalhos, ms);
+      persistir();
+    },
+    'acad-atalho-tirar': (el) => { const a = A(); a.atalhos = a.atalhos.filter((x) => x !== Number(el.dataset.ms)); persistir(); },
     'acad-recente': (el) => {
       const r = A().recentes.find((x) => x.id === el.dataset.id);
       if (r) iniciarTimer(r.ms, r.rotulo, r.som || A().padrao.som);
     },
+    'acad-detalhe': (el) => { ui.detalhe = el.dataset.id; scrollTo(0, 0); },
+    'acad-detalhe-fechar': () => { ui.detalhe = null; },
     'acad-pausa': (el) => mudarTimer(el.dataset.id, (t, agora) => (t.estado === 'rodando' ? pausarTimer(t, agora) : retomarTimer(t, agora))),
     'acad-mais1': (el) => mudarTimer(el.dataset.id, (t, agora) => somarTempo(t, 60 * 1000, agora)),
     'acad-cancelar': (el) => {
       const a = A();
       a.timers = a.timers.filter((t) => t.id !== el.dataset.id);
+      if (ui.detalhe === el.dataset.id) ui.detalhe = null;
       tirarDaFila(el.dataset.id);
       persistir();
       atualizarTela();
@@ -412,7 +532,9 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
       const t = a.timers.find((x) => x.id === el.dataset.id);
       if (!t) return;
       a.timers = a.timers.filter((x) => x.id !== t.id);
+      tirarDaFila(t.id);
       iniciarTimer(t.totalMs, t.rotulo, t.som);
+      ui.detalhe = null;
     },
     'acad-editar': () => { ui.editando = !ui.editando; ui.sel.clear(); },
     'acad-sel': (el) => { const id = el.dataset.id; if (ui.sel.has(id)) ui.sel.delete(id); else ui.sel.add(id); },
@@ -461,7 +583,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     },
     'acad-parar': () => {
       const x = fila.shift();
-      if (x?.tipo === 'timer') { const a = A(); a.timers = a.timers.filter((t) => t.id !== x.id); persistir(); }
+      if (x?.tipo === 'timer') { const a = A(); a.timers = a.timers.filter((t) => t.id !== x.id); if (ui.detalhe === x.id) ui.detalhe = null; persistir(); }
       if (!fila.length) pararSom();
       desenharAlerta();
     },
@@ -470,7 +592,8 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
       if (x?.tipo === 'timer') {
         const a = A();
         a.timers = a.timers.filter((t) => t.id !== x.id);
-        iniciarTimer(x.totalMs, x.rotulo === 'Temporizador' ? '' : x.rotulo, x.som);
+        if (ui.detalhe === x.id) ui.detalhe = null;
+        iniciarTimer(x.totalMs, x.rotulo, x.som);
       }
       if (!fila.length) pararSom();
       desenharAlerta();
@@ -497,24 +620,58 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     const k = el.dataset?.acad;
     if (!k) return false;
     const a = A();
-    const m = k.match(/^(padrao|novo)-([hms])$/);
+    const m = k.match(/^padrao-([hms])$/);
     if (m) {
-      const v = Math.min(LIMITES[m[2]], Math.max(0, parseInt(el.value, 10) || 0));
-      if (m[1] === 'padrao') {
-        const x = hmsDe(a.padrao.ms);
-        x[m[2]] = v;
-        a.padrao.ms = msDe(x.h, x.m, x.s);
-        persistir();
-        ui.rascunho = null; // o novo temporizador passa a usar o padrão novo
-      } else rascunho()[m[2]] = v;
+      const v = Math.min(LIMITES[m[1]], Math.max(0, parseInt(el.value, 10) || 0));
+      const x = hmsDe(a.padrao.ms);
+      x[m[1]] = v;
+      a.padrao.ms = msDe(x.h, x.m, x.s);
+      persistir();
+      ui.rascunho = null; // o novo temporizador passa a usar o padrão novo
     } else if (k === 'padrao-rotulo') { a.padrao.rotulo = el.value.trim(); persistir(); ui.rascunho = null; }
     else if (k === 'padrao-som') { a.padrao.som = el.value; persistir(); ui.rascunho = null; }
     else if (k === 'som-alarme') { a.somAlarme = el.value; persistir(); }
     else if (k === 'tela-ligada') { a.telaLigada = el.checked; persistir(); atualizarTela(); }
-    else if (k === 'novo-rotulo') rascunho().rotulo = el.value;
-    else if (k === 'novo-som') rascunho().som = el.value;
+    else if (k === 'novo-rotulo') { rascunho().rotulo = el.value; return true; } // sem redesenhar: mantém a janela e as rodas
+    else if (k === 'novo-som') { rascunho().som = el.value; return true; }
+    else if (k === 'timer-rotulo' || k === 'timer-som') {
+      const campo = k === 'timer-rotulo' ? 'rotulo' : 'som';
+      a.timers = a.timers.map((t) => (t.id === el.dataset.id ? { ...t, [campo]: campo === 'rotulo' ? el.value.trim() : el.value } : t));
+      persistir();
+    } else if (k === 'atalho-novo') return true; // lido ao tocar em "Adicionar"
     render();
     return true;
+  }
+
+  // Rodas: lê o valor quando a rolagem para (uma espera por roda, para girar
+  // duas rodas seguidas sem perder o valor da primeira).
+  const esperaRoda = {};
+  function lerRoda(el) {
+    const k = el.dataset.roda;
+    const v = Math.min(LIMITES[k], Math.max(0, Math.round(el.scrollTop / ALTURA_RODA)));
+    const r = rascunho();
+    r[k] = v;
+    el.setAttribute('aria-valuenow', String(v));
+    const btn = document.getElementById('acad-btn-iniciar');
+    if (btn) btn.disabled = msDe(r.h, r.m, r.s) <= 0;
+  }
+  function lerTodasRodas() {
+    for (const el of document.querySelectorAll('[data-roda]')) { clearTimeout(esperaRoda[el.dataset.roda]); lerRoda(el); }
+  }
+  function aoRolar(e) {
+    const el = e.target;
+    if (!(el instanceof Element) || !el.matches('[data-roda]')) return;
+    const k = el.dataset.roda;
+    clearTimeout(esperaRoda[k]);
+    esperaRoda[k] = setTimeout(() => lerRoda(el), 90);
+  }
+  function aoTeclar(e) {
+    const el = e.target;
+    if (!(el instanceof Element) || !el.matches('[data-roda]')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      el.scrollBy({ top: e.key === 'ArrowDown' ? ALTURA_RODA : -ALTURA_RODA, behavior: 'smooth' });
+    }
   }
 
   // Formulário do alarme. Devolve true se tratou o envio.
@@ -548,6 +705,8 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     iniciado = true;
     A();
     document.addEventListener('pointerdown', () => { if (!ctx) audio(); }, { passive: true });
+    document.addEventListener('scroll', aoRolar, true); // rolagem não borbulha: captura
+    document.addEventListener('keydown', aoTeclar);
     document.addEventListener('visibilitychange', () => { tick(); atualizarTela(); });
     setInterval(tick, 100);
     tick();

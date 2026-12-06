@@ -18,6 +18,7 @@ export function academiaPadrao() {
   return {
     aba: 'temporizadores', // 'alarmes' | 'cronometro' | 'temporizadores'
     padrao: { ms: 90 * 1000, rotulo: 'Descanso', som: 'sino' },
+    atalhos: [45 * 1000, 60 * 1000, 90 * 1000, 120 * 1000], // círculos de início rápido
     somAlarme: 'radar',
     telaLigada: true,
     recentes: [], // [{ id, ms, rotulo, som, em }]
@@ -34,6 +35,7 @@ export function normalizarAcademia(a) {
   r.padrao = { ...p.padrao, ...(a?.padrao || {}) };
   r.cronometro = { ...p.cronometro, ...(a?.cronometro || {}) };
   for (const k of ['recentes', 'timers', 'alarmes']) if (!Array.isArray(r[k])) r[k] = [];
+  if (!Array.isArray(r.atalhos)) r.atalhos = p.atalhos;
   if (!['alarmes', 'cronometro', 'temporizadores'].includes(r.aba)) r.aba = p.aba;
   return r;
 }
@@ -69,6 +71,29 @@ export function textoDuracao(ms) {
   if (m) p.push(`${m} min`);
   if (s || !p.length) p.push(`${s} s`);
   return p.join(' ');
+}
+
+// Atalhos: "1:30" ou "90s" ou "2" (minutos) → ms. Devolve 0 se não entender.
+export const LIMITE_ATALHOS = 6;
+export function lerDuracao(texto) {
+  const t = String(texto || '').trim().toLowerCase().replace(',', '.');
+  let m;
+  if ((m = t.match(/^(\d{1,2}):(\d{1,2}):(\d{1,2})$/))) return msDe(m[1], m[2], m[3]);
+  if ((m = t.match(/^(\d{1,3}):(\d{1,2})$/))) return Number(m[2]) < 60 ? msDe(0, m[1], m[2]) : 0;
+  if ((m = t.match(/^(\d{1,4})\s*s$/))) return msDe(0, 0, m[1]);
+  if ((m = t.match(/^(\d{1,3})(\.\d+)?\s*(min|m)?$/))) return Math.round(Number(m[1] + (m[2] || '')) * 60) * 1000;
+  return 0;
+}
+// Texto do círculo de atalho: número grande + unidade pequena ("1" "MIN", "45" "S", "1:30" "MIN").
+export function rotuloAtalho(ms) {
+  const { h, m, s } = hmsDe(ms);
+  if (h) return { valor: m ? `${h}:${d2(m)}` : String(h), unidade: 'H' };
+  if (!m) return { valor: String(s), unidade: 'S' };
+  return { valor: s ? `${m}:${d2(s)}` : String(m), unidade: 'MIN' };
+}
+export function adicionarAtalho(atalhos, ms, limite = LIMITE_ATALHOS) {
+  if (!(ms > 0) || atalhos.includes(ms)) return atalhos;
+  return [...atalhos, ms].sort((a, b) => a - b).slice(0, limite);
 }
 
 // ---------- temporizadores ----------

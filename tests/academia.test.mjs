@@ -127,3 +127,25 @@ test('estado salvo antigo é completado com o padrão', () => {
   assert.equal(n.aba, 'temporizadores');
   assert.deepEqual(normalizarAcademia(undefined), academiaPadrao());
 });
+
+test('atalhos: ler duração digitada, rótulo do círculo e limite', async () => {
+  const { lerDuracao, rotuloAtalho, adicionarAtalho, LIMITE_ATALHOS } = await import('../js/academia.js');
+  assert.equal(lerDuracao('1:30'), 90000);
+  assert.equal(lerDuracao('45s'), 45000);
+  assert.equal(lerDuracao('2'), 120000);
+  assert.equal(lerDuracao('1,5'), 90000);
+  assert.equal(lerDuracao('1:02:03'), 3723000);
+  assert.equal(lerDuracao('1:75'), 0);
+  assert.equal(lerDuracao('abc'), 0);
+  assert.deepEqual(rotuloAtalho(60000), { valor: '1', unidade: 'MIN' });
+  assert.deepEqual(rotuloAtalho(90000), { valor: '1:30', unidade: 'MIN' });
+  assert.deepEqual(rotuloAtalho(45000), { valor: '45', unidade: 'S' });
+  assert.deepEqual(rotuloAtalho(3600000), { valor: '1', unidade: 'H' });
+  let a = [60000];
+  a = adicionarAtalho(a, 30000);
+  a = adicionarAtalho(a, 60000); // repetido não entra
+  assert.deepEqual(a, [30000, 60000]);
+  for (let i = 1; i <= 10; i++) a = adicionarAtalho(a, i * 1000);
+  assert.equal(a.length, LIMITE_ATALHOS);
+  assert.deepEqual(normalizarAcademia({}).atalhos, academiaPadrao().atalhos);
+});
