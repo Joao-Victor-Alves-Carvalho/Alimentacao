@@ -179,3 +179,42 @@ for (const tema of ['light', 'dark']) {
     await ctx.close();
   });
 }
+
+for (const tema of ['light', 'dark']) {
+  test(`plano da semana: refeição em todos os dias, lista de compras com preço e "+ Plano de hoje" (tema ${tema === 'light' ? 'claro' : 'escuro'})`, async () => {
+    const { p, ctx, erros } = await abrir({ tema, relogio: new Date(2026, 11, 10, 8, 0, 0) });
+    const cabe = async (onde) => {
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, `${onde}: tela mais larga que o celular`);
+      assert.deepEqual(await alvosPequenos(p), [], `${onde}: botões menores que 44 px`);
+    };
+    // Salva "Café" com 2 ovos.
+    await p.click('[data-acao=mais][data-id=ovo]');
+    await p.click('[data-acao=mais][data-id=ovo]');
+    await p.click('[data-acao=refeicao-salvar]');
+    await p.fill('#form-refeicao input[name=nome]', 'Café');
+    await p.click('#form-refeicao button[type=submit]');
+    // Plano: Café na quinta (hoje) e copiado para a semana.
+    await aba(p, 'alimentos');
+    await p.click('[data-acao=alim-vista][data-v=plano]');
+    assert.equal(await p.getAttribute('[data-acao=plano-dia][data-v="4"]', 'aria-pressed'), 'true', 'abre no dia de hoje');
+    await p.click('[data-acao=plano-ref]');
+    await p.click('[data-acao=plano-copiar]');
+    assert.equal(await p.locator('.plano-linha:has-text("Café")').count(), 7);
+    assert.match(await p.locator('.compra').innerText(), /Ovo cozido[\s\S]*14 unid\./);
+    await p.fill('[data-preco=ovo]', '0,80');
+    await p.press('[data-preco=ovo]', 'Enter');
+    assert.match(await p.locator('.compra').innerText(), /R\$\s?11,20/);
+    await p.check('[data-comprado=ovo]');
+    assert.match(await p.locator('.cartao-topo:has-text("Lista de compras")').innerText(), /tudo comprado/);
+    await cabe('plano e compras');
+    // Amanhã, no Hoje: "+ Plano de hoje" marca o Café de uma vez.
+    await p.clock.fastForward(24 * 60 * 60 * 1000);
+    await p.reload();
+    await p.waitForSelector('.item');
+    await p.click('[data-acao=usar-plano]');
+    assert.equal(await p.inputValue('[data-qtd=ovo]'), '2');
+    await cabe('hoje com plano');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  });
+}

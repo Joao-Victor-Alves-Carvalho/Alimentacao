@@ -11,6 +11,10 @@ import {
 } from './bemestar.js';
 import { carregar, salvar, importar, chaveData, dataDeChave, somarDias, PERFIL_PADRAO } from './armazenamento.js';
 import { criarAcademia } from './academia-tela.js';
+import {
+  SEMANA, normalizarPlano, alternarRefeicao, copiarParaTodos, limparApagadas, nutrientesDoDia,
+  custoDoDia, listaCompras, textoCompra, precoPorUnidade, reais,
+} from './plano.js';
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const DIAS_LONGOS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -25,6 +29,7 @@ const ui = {
   aba: 'hoje', hoje: chaveData(), dia: chaveData(),
   analiseAberta: false, confirmar: null, form: false, histN: 14, erro: null, aviso: null,
   salvandoRefeicao: false, buscaAlimento: '',
+  alimVista: 'cardapio', planoDia: new Date().getDay(), // Alimentos: 'cardapio' | 'plano'
 };
 
 // ---------- utilidades ----------
@@ -37,6 +42,8 @@ function fmt(v) {
 }
 const num = (s) => Math.max(0, Number(String(s).trim().replace(',', '.')) || 0);
 const pct = (v, m) => (m > 0 ? Math.max(0, Math.min(100, Math.round((v / m) * 100))) : 0);
+// Plano da semana (refeições por dia da semana, compras e preços).
+const plano = () => (est.plano?.dias && est.plano.precos && est.plano.comprados ? est.plano : (est.plano = normalizarPlano(est.plano)));
 const persistir = () => { if (!salvar(est)) ui.aviso = 'Não foi possível salvar no aparelho.'; };
 
 function todos() { return [...padrao, ...est.meus]; }
@@ -263,6 +270,17 @@ function faixaPeso() {
     <span>Com o peso atualizado, as metas se ajustam sozinhas.</span>${campoPeso()}</section>`;
 }
 
+// Botão "+ Plano de hoje": marca de uma vez as refeições planejadas para o dia da semana.
+function refeicoesPlanejadas(chave) {
+  const d = dataDeChave(chave).getDay();
+  return (plano().dias[d] || []).map((id) => (est.refeicoes ?? []).find((r) => r.id === id)).filter(Boolean);
+}
+function planoDoDiaTxt() {
+  const refs = refeicoesPlanejadas(ui.dia);
+  if (!refs.length) return '';
+  return `<button class="btn btn-contorno btn-largo" data-acao="usar-plano">+ Plano de ${ui.dia === ui.hoje ? 'hoje' : 'do dia'}: ${esc(refs.map((r) => r.nome).join(', '))}</button>`;
+}
+
 function blocoRefeicoes(dia) {
   const refs = est.refeicoes ?? [];
   const ids = Object.keys(dia.itens ?? {});
@@ -281,7 +299,7 @@ function blocoRefeicoes(dia) {
   const chave = 'hoje:refeicoes';
   return `<section class="categoria">
     ${cabecalhoCategoria(chave, 'Refeições', refs.length ? `${refs.length} salva${refs.length > 1 ? 's' : ''} · um toque marca tudo` : 'nenhuma salva')}
-    ${fechada(chave) ? '' : `${refs.length ? `<div class="pills">${refs.map((r) => `<button class="pill" data-acao="usar-refeicao" data-id="${esc(r.id)}">+ ${esc(r.nome)}</button>`).join('')}</div>`
+    ${fechada(chave) ? '' : `${planoDoDiaTxt()}${refs.length ? `<div class="pills">${refs.map((r) => `<button class="pill" data-acao="usar-refeicao" data-id="${esc(r.id)}">+ ${esc(r.nome)}</button>`).join('')}</div>`
       : '<p class="suave">Marque o que comeu numa refeição e salve para repetir com um toque.</p>'}
     ${corpo}`}</section>`;
 }
@@ -672,8 +690,14 @@ function telaAlimentos() {
   }).join('');
   const temPadraoRemovido = est.removidos.some((id) => padrao.some((a) => a.id === id));
 
+  const seletor = `<div class="seg" role="group" aria-label="Seção de Alimentos">
+      <button data-acao="alim-vista" data-v="cardapio" aria-pressed="${ui.alimVista !== 'plano'}">Cardápio</button>
+      <button data-acao="alim-vista" data-v="plano" aria-pressed="${ui.alimVista === 'plano'}">Plano e compras</button></div>`;
+  if (ui.alimVista === 'plano') return telaPlano(seletor);
+
   return `<div class="tela">
     <div><p class="rotulo">Alimentos</p><h1>Meu cardápio</h1></div>
+    ${seletor}
     <section class="faixa faixa-info">
       <strong>Para cadastrar um alimento novo</strong>
       <span>O jeito principal: peça à Claude, por exemplo “cadastra batata-doce assada”. Ela preenche macros, micronutrientes e os 9 aminoácidos essenciais, que não vêm no rótulo, e o alimento aparece aqui na próxima atualização do app.</span>
@@ -694,6 +718,61 @@ function telaAlimentos() {
     </section>
     ${grupos}
     ${temPadraoRemovido ? '<button class="btn btn-contorno btn-largo" data-acao="restaurar">Restaurar alimentos padrão apagados</button>' : ''}
+  </div>`;
+}
+
+function telaPlano(seletor) {
+  const P = plano();
+  const refs = est.refeicoes ?? [];
+  const cat = catalogo();
+  const ordemCat = CATEGORIAS.map((c) => c.id);
+  const sel = SEMANA.find((x) => x.d === ui.planoDia) ?? SEMANA[0];
+  const chipsDias = SEMANA.map((x) => {
+    const n = (P.dias[x.d] || []).length;
+    return `<button class="dia-chip" data-acao="plano-dia" data-v="${x.d}" aria-pressed="${x.d === sel.d}" aria-label="${x.nome}${n ? `, ${n} refeição${n > 1 ? 'ões' : ''}` : ''}">${x.curto}${n ? `<small>${n}</small>` : ''}</button>`;
+  }).join('');
+  const custoTxt = (c) => (c.total > 0 ? `${reais(c.total)}${c.semPreco ? ' + itens sem preço' : ''}` : c.semPreco ? 'sem preço' : '');
+  const semana = SEMANA.map((x) => {
+    const nomes = (P.dias[x.d] || []).map((id) => refs.find((r) => r.id === id)?.nome).filter(Boolean);
+    if (!nomes.length) return `<div class="plano-linha"><b>${x.curto}</b><span class="suave">nada planejado</span></div>`;
+    const n = nutrientesDoDia(P, refs, x.d, cat);
+    const c = custoTxt(custoDoDia(P, refs, x.d, cat));
+    return `<div class="plano-linha"><b>${x.curto}</b><span class="item-txt"><span>${esc(nomes.join(' · '))}</span>
+      <span class="suave">${fmt(n.kcal)} kcal · ${fmt(n.prot)} g proteína${c ? ` · ${c}` : ''}</span></span></div>`;
+  }).join('');
+  const lista = listaCompras(P, refs, cat, ordemCat);
+  let total = 0, semPreco = 0;
+  for (const it of lista) if (it.custo === null) semPreco++; else total += it.custo;
+  const faltam = lista.filter((it) => !it.comprado).length;
+  const linhasCompra = lista.map((it) => `<label class="compra${it.comprado ? ' compra-ok' : ''}">
+      <input type="checkbox" data-comprado="${esc(it.id)}" ${it.comprado ? 'checked' : ''}>
+      <span class="item-txt"><span>${esc(it.nome)}</span><span class="suave">${textoCompra(it, cat[it.id])}${it.custo !== null ? ` · ${reais(it.custo)}` : ''}</span></span></label>`).join('');
+  const linhasPreco = lista.map((it) => `<label class="campo campo-preco"><span>${esc(it.nome)} · R$ por ${precoPorUnidade(cat[it.id]) ? esc(cat[it.id].medida.nome) : 'kg'}</span>
+      <input type="text" inputmode="decimal" maxlength="8" data-preco="${esc(it.id)}" value="${P.precos[it.id] ? fmt(P.precos[it.id]) : ''}" placeholder="0,00"></label>`).join('');
+
+  return `<div class="tela">
+    <div><p class="rotulo">Alimentos</p><h1>Plano da semana</h1></div>
+    ${seletor}
+    ${refs.length ? `<section class="cartao">
+      <h2>Refeições de cada dia</h2>
+      <div class="dias-semana" role="group" aria-label="Dia da semana">${chipsDias}</div>
+      <span class="suave">${sel.nome}: toque nas refeições para incluir ou tirar.</span>
+      <div class="pills">${refs.map((r) => `<button class="pill" data-acao="plano-ref" data-id="${esc(r.id)}" aria-pressed="${(P.dias[sel.d] || []).includes(r.id)}">${esc(r.nome)}</button>`).join('')}</div>
+      <button class="btn btn-contorno" data-acao="plano-copiar">Usar as refeições de ${sel.nome.toLowerCase()} em todos os dias</button>
+    </section>
+    <section class="cartao"><h2>Semana</h2><div class="plano-semana">${semana}</div></section>`
+    : `<section class="faixa faixa-info"><strong>Primeiro, salve suas refeições</strong>
+      <span>Na tela Hoje, marque o que come numa refeição (café da manhã, jantar...) e toque em “Salvar o que marquei como refeição”. Depois é só escolher aqui em quais dias você vai comer cada uma.</span></section>`}
+    ${lista.length ? `<section class="cartao">
+      <div class="cartao-topo"><h2>Lista de compras</h2><span class="suave">${faltam ? `faltam ${faltam}` : 'tudo comprado'}</span></div>
+      <span class="suave">Para a semana inteira do plano.${total > 0 ? ` Custo estimado: <b>${reais(total)}</b>${semPreco ? ` (${semPreco} ${semPreco > 1 ? 'itens' : 'item'} sem preço)` : ''}.` : ''}</span>
+      <div class="lista-compras">${linhasCompra}</div>
+      ${lista.some((it) => it.comprado) ? '<button class="btn btn-contorno" data-acao="plano-desmarcar">Desmarcar tudo (nova semana)</button>' : ''}
+    </section>
+    <section class="categoria">
+      ${cabecalhoCategoria('plano:precos', 'Preços', 'para estimar o custo')}
+      ${fechada('plano:precos') ? '' : `<div class="cartao"><span class="suave">Coloque o preço que você paga no mercado. Ovo, latas e cápsulas: por unidade; o resto: por kg (ou litro).</span>${linhasPreco}</div>`}
+    </section>` : ''}
   </div>`;
 }
 
@@ -927,8 +1006,21 @@ const ACOES = {
     for (const [id, q] of Object.entries(r.itens)) aplicarQtd(id, (Number(d.itens?.[id]) || 0) + Number(q));
     persistir();
   },
+  'usar-plano': () => {
+    const d = diaDe(ui.dia);
+    const soma = {};
+    for (const r of refeicoesPlanejadas(ui.dia)) for (const [id, q] of Object.entries(r.itens)) soma[id] = (soma[id] || 0) + Number(q);
+    for (const [id, q] of Object.entries(soma)) aplicarQtd(id, (Number(d.itens?.[id]) || 0) + q);
+    persistir();
+  },
+  'alim-vista': (el) => { ui.alimVista = el.dataset.v; },
+  'plano-dia': (el) => { ui.planoDia = Number(el.dataset.v); },
+  'plano-ref': (el) => { est.plano = alternarRefeicao(plano(), ui.planoDia, el.dataset.id); persistir(); },
+  'plano-copiar': () => { est.plano = copiarParaTodos(plano(), ui.planoDia); persistir(); },
+  'plano-desmarcar': () => { plano().comprados = {}; persistir(); },
   'refeicao-apagar': (el) => {
     est.refeicoes = (est.refeicoes ?? []).filter((r) => r.id !== el.dataset.id);
+    est.plano = limparApagadas(plano(), est.refeicoes);
     ui.confirmar = null;
     persistir();
   },
@@ -988,6 +1080,16 @@ document.addEventListener('change', async (e) => {
   const el = e.target;
   if (academia.aoMudar(el)) return;
   if (el.matches('[data-qtd]')) setQtd(el.dataset.qtd, num(el.value));
+  else if (el.matches('[data-comprado]')) {
+    const P = plano();
+    if (el.checked) P.comprados[el.dataset.comprado] = true; else delete P.comprados[el.dataset.comprado];
+    persistir(); render();
+  } else if (el.matches('[data-preco]')) {
+    const P = plano();
+    const v = num(el.value);
+    if (v > 0) P.precos[el.dataset.preco] = Math.round(v * 100) / 100; else delete P.precos[el.dataset.preco];
+    persistir(); render();
+  }
   else if (el.matches('[data-perfil]')) setPerfil(el.dataset.perfil, num(el.value) || PERFIL_PADRAO[el.dataset.perfil]);
   else if (el.matches('[data-treino-min]')) {
     const d = garantirDia(ui.dia);
@@ -1011,7 +1113,7 @@ document.addEventListener('change', async (e) => {
 
 // Enter no campo de quantidade confirma e fecha o teclado.
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.matches('[data-qtd], [data-perfil], [data-treino-min], [data-sono]')) e.target.blur();
+  if (e.key === 'Enter' && e.target.matches('[data-qtd], [data-perfil], [data-treino-min], [data-sono], [data-preco]')) e.target.blur();
   if (e.key === 'Enter' && e.target.id === 'peso-hoje') { e.preventDefault(); ACOES['registrar-peso'](); render(); }
 });
 

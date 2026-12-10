@@ -526,3 +526,23 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); 
 .descanso-faixa .btn { padding: 0 10px; }
 .descanso-tempo { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--acento); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Plano da semana e lista de compras */
+.dias-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin: 0 -4px; }
+.dia-chip {
+  min-height: 48px; border: 1px solid var(--borda-forte); border-radius: 12px; background: var(--fundo);
+  color: var(--texto); font-weight: 600; font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0;
+}
+.dia-chip small { font-size: 11px; color: var(--suave); font-weight: 700; }
+.dia-chip[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: var(--acento-sobre); }
+.dia-chip[aria-pressed="true"] small { color: inherit; }
+.plano-semana { display: flex; flex-direction: column; }
+.plano-linha { display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--borda); font-size: 14px; }
+.plano-linha:last-child { border-bottom: 0; }
+.plano-linha > b { width: 32px; flex: none; }
+.lista-compras { display: flex; flex-direction: column; }
+.compra { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--borda); }
+.compra:last-child { border-bottom: 0; }
+.compra input { width: 22px; height: 22px; flex: none; accent-color: var(--acento); }
+.compra-ok .item-txt > span:first-child { text-decoration: line-through; color: var(--suave); }
+.campo-preco { margin-top: 6px; }
