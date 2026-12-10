@@ -280,6 +280,14 @@ export function criarTreino({ academia, persistir, esc, hoje, padraoMs, iniciarD
     return true;
   }
 
+  // Guarda carga e repetições a cada tecla: se a tela redesenhar no meio (fim do
+  // descanso, por exemplo), o que foi digitado não se perde.
+  function aoDigitar(e) {
+    const el = e.target;
+    const k = el?.dataset?.treino;
+    if (k === 'carga' || k === 'reps') (ui.rasc[el.dataset.ex] ??= {})[k] = el.value;
+  }
+
   // Enter no campo de nome adiciona o exercício.
   function aoTeclar(e) {
     if (e.key !== 'Enter' || !e.target.matches?.('[data-treino="novo"]')) return false;
@@ -287,5 +295,5 @@ export function criarTreino({ academia, persistir, esc, hoje, padraoMs, iniciarD
     return adicionarPorNome(e.target.value);
   }
 
-  return { tela, acoes, aoMudar, aoTeclar, tempoSessao };
+  return { tela, acoes, aoMudar, aoDigitar, aoTeclar, tempoSessao };
 }

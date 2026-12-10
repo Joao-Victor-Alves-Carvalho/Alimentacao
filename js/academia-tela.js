@@ -865,6 +865,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc, hoje, 
     document.addEventListener('touchend', aoTocar, { passive: true });
     document.addEventListener('scroll', aoRolar, true); // rolagem não borbulha: captura
     document.addEventListener('keydown', aoTeclar);
+    document.addEventListener('input', treino.aoDigitar);
     document.addEventListener('visibilitychange', () => { tick(); atualizarTela(); });
     setInterval(tick, 100);
     tick();
