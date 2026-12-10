@@ -546,3 +546,9 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); 
 .compra input { width: 22px; height: 22px; flex: none; accent-color: var(--acento); }
 .compra-ok .item-txt > span:first-child { text-decoration: line-through; color: var(--suave); }
 .campo-preco { margin-top: 6px; }
+
+/* Cardápios prontos */
+.cardapio-tipo { font-size: 15px; margin: 8px 0 0; color: var(--suave-2); }
+.cardapio { gap: 8px; }
+.cardapio details p { margin: 6px 0 0; font-size: 14px; }
+.tag-salvo { font-size: 11px; padding: 2px 8px; background: var(--acento-suave); color: var(--acento-texto); }
