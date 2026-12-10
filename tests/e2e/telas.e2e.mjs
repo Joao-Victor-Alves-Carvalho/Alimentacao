@@ -132,3 +132,50 @@ test('alarme criado aparece na lista e pode ser desligado', async () => {
   assert.deepEqual(erros, []);
   await ctx.close();
 });
+
+for (const tema of ['light', 'dark']) {
+  test(`treino: séries, descanso automático, recorde, histórico e dia de treino (tema ${tema === 'light' ? 'claro' : 'escuro'})`, async () => {
+    const { p, ctx, erros } = await abrir({ tema, relogio: new Date(2026, 11, 10, 18, 0, 0) });
+    p.on('dialog', (d) => d.accept());
+    const cabe = async (onde) => {
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, `${onde}: tela mais larga que o celular`);
+      assert.deepEqual(await alvosPequenos(p), [], `${onde}: botões menores que 44 px`);
+    };
+    await aba(p, 'academia');
+    await p.click('[data-acao=acad-aba][data-v=treino]');
+    await cabe('treino vazio');
+    await p.click('[data-acao=treino-comecar]');
+    await p.fill('[data-treino=novo]', 'Supino reto');
+    await p.click('[data-acao=treino-ex-novo]');
+    await p.fill('[data-treino=carga]', '60');
+    await p.fill('[data-treino=reps]', '10');
+    await p.click('[data-acao=treino-serie]');
+    assert.equal(await p.locator('.treino-ex .serie').count(), 1);
+    assert.match(await p.locator('.descanso-faixa').innerText(), /01:30/, 'o descanso começa sozinho');
+    // A próxima série já vem preenchida com a anterior.
+    assert.equal(await p.inputValue('[data-treino=carga]'), '60');
+    await p.fill('[data-treino=carga]', '65,5');
+    await p.fill('[data-treino=reps]', '8');
+    await p.click('[data-acao=treino-serie]');
+    assert.match(await p.locator('.treino-ex').innerText(), /65,5 kg × 8[\s\S]*recorde/);
+    assert.equal(await p.locator('.linha-timer, .descanso-faixa').count(), 1, 'só um descanso por vez');
+    await cabe('treino em andamento');
+    await p.clock.fastForward(40 * 60 * 1000);
+    await p.click('[data-acao=treino-terminar]');
+    // O aviso de fim do descanso pode estar na tela: fecha.
+    if (await p.locator('.alerta-tela').count()) await p.click('.alerta-tela [data-acao=acad-parar]');
+    assert.match(await p.locator('.faixa-ok').innerText(), /2 séries/);
+    assert.match(await p.locator('.linha-treino >> nth=0').innerText(), /Supino reto[\s\S]*65,5 kg × 8/);
+    await p.click('.linha-treino >> nth=0');
+    assert.match(await p.locator('.stats').innerText(), /65,5 kg/);
+    await cabe('evolução do exercício');
+    // Depois de reabrir, o histórico continua e o Hoje virou dia de treino.
+    await p.reload();
+    await p.waitForSelector('.item');
+    assert.equal(await p.getAttribute('[data-acao=tipo][data-tipo=treino]', 'aria-pressed'), 'true');
+    await aba(p, 'academia');
+    assert.equal(await p.locator('.linha-treino').count(), 2, '1 exercício e 1 treino anterior');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  });
+}

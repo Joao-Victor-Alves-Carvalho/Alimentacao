@@ -497,3 +497,32 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); 
 @keyframes alerta-pisca { from { background: var(--fundo); } to { background: var(--acento-suave); } }
 @media (prefers-reduced-motion: reduce) { .alerta-tela { animation: none; } }
 .faixa[role="status"] span + span { margin-top: 4px; }
+
+/* Academia · Treino (registro de séries) */
+.seg-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg-4 button { font-size: 14px; padding: 0 2px; }
+.btn-alto { min-height: 52px; font-size: 17px; }
+.treino-relogio { margin: -4px 0 0; color: var(--suave-2); font-size: 15px; }
+.treino-relogio [data-tick] { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--acento); }
+.treino-ex { gap: 10px; }
+.series { display: flex; flex-direction: column; }
+.serie { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--borda); }
+.serie:last-child { border-bottom: 0; }
+.serie-n { width: 24px; text-align: center; font-weight: 700; color: var(--suave); font-variant-numeric: tabular-nums; }
+.serie-txt { flex: 1; min-width: 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+.serie-nova { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.serie-nova .btn { min-height: 44px; }
+.tag-recorde { font-size: 11px; padding: 2px 8px; background: var(--ok-fundo); color: var(--ok-texto); vertical-align: middle; }
+.campo-cresce { flex: 1; min-width: 0; }
+.linha-treino, .linha-info {
+  display: flex; align-items: center; gap: 12px; padding: 10px 0; width: 100%; min-height: 56px;
+  border: 0; background: transparent; color: inherit; text-align: left; font: inherit;
+}
+.linha-treino > span[aria-hidden] { font-size: 22px; color: var(--suave); }
+.descanso-faixa {
+  display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 16px;
+  background: var(--acento-suave); border: 1px solid var(--acento-borda);
+}
+.descanso-faixa .btn { padding: 0 10px; }
+.descanso-tempo { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--acento); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

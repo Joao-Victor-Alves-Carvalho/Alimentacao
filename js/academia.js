@@ -2,6 +2,8 @@
 // Tudo é calculado a partir de horários (Date.now()), não de contadores: assim o
 // tempo continua certo mesmo com o app em segundo plano ou fechado.
 
+import { normalizarTreino, treinoPadrao } from './treino.js';
+
 export const SONS = [
   { id: 'sino', nome: 'Sino' },
   { id: 'bipe', nome: 'Bipe' },
@@ -16,7 +18,7 @@ export const TOLERANCIA_TOQUE_MS = 60 * 1000;
 
 export function academiaPadrao() {
   return {
-    aba: 'temporizadores', // 'alarmes' | 'cronometro' | 'temporizadores'
+    aba: 'temporizadores', // 'treino' | 'alarmes' | 'cronometro' | 'temporizadores'
     padrao: { ms: 90 * 1000, rotulo: 'Descanso', som: 'sino' },
     atalhos: [45 * 1000, 60 * 1000, 90 * 1000, 120 * 1000], // círculos de início rápido
     somAlarme: 'radar',
@@ -25,6 +27,7 @@ export function academiaPadrao() {
     timers: [], // [{ id, rotulo, som, totalMs, fimEm, restanteMs, estado }]
     cronometro: { inicio: null, acumulado: 0, voltas: [] },
     alarmes: [], // [{ id, hora: 'HH:MM', rotulo, dias: [0..6], som, adiar, ativo, ultimoDisparo, soneca }]
+    treino: treinoPadrao(), // registro de treino (treino.js)
   };
 }
 
@@ -36,7 +39,8 @@ export function normalizarAcademia(a) {
   r.cronometro = { ...p.cronometro, ...(a?.cronometro || {}) };
   for (const k of ['recentes', 'timers', 'alarmes']) if (!Array.isArray(r[k])) r[k] = [];
   if (!Array.isArray(r.atalhos)) r.atalhos = p.atalhos;
-  if (!['alarmes', 'cronometro', 'temporizadores'].includes(r.aba)) r.aba = p.aba;
+  if (!['treino', 'alarmes', 'cronometro', 'temporizadores'].includes(r.aba)) r.aba = p.aba;
+  r.treino = normalizarTreino(a?.treino);
   return r;
 }
 
