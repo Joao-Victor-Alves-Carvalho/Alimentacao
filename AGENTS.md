@@ -73,6 +73,7 @@ Sem build: HTML, CSS e JavaScript puros (módulos ES). Não há dependências.
 | `data/alimentos.json` | Alimentos padrão, valores **por 100 g** (ou 100 ml) |
 | `sw.js` | Service worker (offline). **Aumente `VERSAO` a cada mudança no app.** |
 | `tests/*.test.mjs` | Testes (`node --test`) |
+| `tests/e2e/` | Testes de tela com Playwright (`npm run e2e`) e servidor estático sem dependências |
 | `docs/PARCERIA.md` | Como Claude e Codex dividem e coordenam o trabalho |
 
 ## Validar antes de entregar
@@ -80,8 +81,16 @@ Sem build: HTML, CSS e JavaScript puros (módulos ES). Não há dependências.
 ```bash
 npm test        # testes dos cálculos e da integridade dos alimentos
 npm run check   # sintaxe de todos os arquivos JS
+npm run e2e     # testes de tela: iPhone simulado no Chromium (precisa do Playwright)
 python3 -m http.server 8000   # abrir http://localhost:8000 (se puder testar no navegador)
 ```
+
+Os **testes de tela** (`tests/e2e/telas.e2e.mjs`) também rodam no check
+`testes` do GitHub: as 6 abas nos dois temas (sem erro, sem passar de 390 px,
+botões ≥ 44 px), registrar comida e reabrir, busca, temporizador (janela pelo
+"+", atalho, aviso de fim), cronômetro e alarme. Funcionalidade nova de tela
+ganha um teste ali. Se o seu ambiente não tiver o Playwright, rode o resto e
+deixe o CI validar.
 
 Nunca diga que testes passaram sem rodar. Se puder, teste a tela num navegador
 com largura de celular (390 px) e confira que nada passa da largura da tela.
