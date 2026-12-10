@@ -41,6 +41,8 @@ os 9 aminoácidos essenciais, com metas por **dia de treino / dia comum** e por
   semana (copiar um dia para todos), kcal/proteína/custo por dia, **lista de
   compras** da semana (marcar comprado) e preços (por unidade ou por kg). No
   Hoje, o botão **"+ Plano de hoje"** marca as refeições planejadas.
+  **Cardápios prontos** (receitas só com alimentos do app, em `js/cardapios.js`):
+  "Salvar nas refeições" (entra no Hoje e no plano) ou "Comi hoje".
 - **Academia** (inspirada no Relógio do iPhone): **Treino** (registro de
   musculação: começar treino, adicionar exercícios, registrar séries de carga ×
   repetições já preenchidas com a última vez, descanso automático entre séries
@@ -77,6 +79,7 @@ Sem build: HTML, CSS e JavaScript puros (módulos ES). Não há dependências.
 | `js/armazenamento.js` | Estado no `localStorage`, datas, backup |
 | `js/app.js` | Telas e eventos (renderiza HTML por string, eventos por `data-acao`) |
 | `js/academia.js` | Funções puras da Academia: temporizadores, recentes, cronômetro, alarmes |
+| `js/cardapios.js` | Cardápios prontos (receitas com ids de `data/alimentos.json`) |
 | `js/plano.js` | Funções puras do plano da semana: refeições por dia, nutrientes, custo, lista de compras |
 | `js/treino.js`, `js/treino-tela.js` | Registro de treino: lógica pura (sessões, séries, 1RM, evolução) e a seção Treino da Academia |
 | `js/academia-tela.js` | Tela da Academia, som (Web Audio), tela ligada (Wake Lock), avisos |

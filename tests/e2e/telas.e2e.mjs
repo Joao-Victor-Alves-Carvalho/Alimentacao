@@ -218,3 +218,26 @@ for (const tema of ['light', 'dark']) {
     await ctx.close();
   });
 }
+
+for (const tema of ['light', 'dark']) {
+  test(`cardápios prontos: salvar nas refeições, entrar no plano e "Comi hoje" (tema ${tema === 'light' ? 'claro' : 'escuro'})`, async () => {
+    const { p, ctx, erros } = await abrir({ tema, relogio: new Date(2026, 11, 10, 8, 0, 0) });
+    await aba(p, 'alimentos');
+    await p.click('[data-acao=alim-vista][data-v=plano]');
+    assert.ok(await p.locator('.cardapio').count() >= 10);
+    await p.click('[data-acao=pronto-salvar][data-id=crepioca]');
+    assert.equal(await p.locator('[data-acao=pronto-tirar][data-id=crepioca]').count(), 1);
+    // Já aparece para montar o plano.
+    await p.click('[data-acao=plano-ref]:has-text("Crepioca")');
+    assert.match(await p.locator('.plano-semana').innerText(), /Qui[\s\S]*Crepioca/);
+    await p.click('[data-acao=pronto-comi][data-id=crepioca]');
+    await p.waitForSelector('.cardapio [role=status]');
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'tela mais larga que o celular');
+    assert.deepEqual(await alvosPequenos(p), []);
+    await aba(p, 'hoje');
+    assert.equal(await p.inputValue('[data-qtd=ovo]'), '2');
+    assert.ok(await p.locator('[data-acao=usar-refeicao]:has-text("Crepioca")').count() === 1, 'aparece nas refeições do Hoje');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  });
+}

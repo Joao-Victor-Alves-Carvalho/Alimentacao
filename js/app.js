@@ -15,6 +15,7 @@ import {
   SEMANA, normalizarPlano, alternarRefeicao, copiarParaTodos, limparApagadas, nutrientesDoDia,
   custoDoDia, listaCompras, textoCompra, precoPorUnidade, reais,
 } from './plano.js';
+import { TIPOS, CARDAPIOS, refeicaoDe, jaSalvo } from './cardapios.js';
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const DIAS_LONGOS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -762,7 +763,8 @@ function telaPlano(seletor) {
     </section>
     <section class="cartao"><h2>Semana</h2><div class="plano-semana">${semana}</div></section>`
     : `<section class="faixa faixa-info"><strong>Primeiro, salve suas refeições</strong>
-      <span>Na tela Hoje, marque o que come numa refeição (café da manhã, jantar...) e toque em “Salvar o que marquei como refeição”. Depois é só escolher aqui em quais dias você vai comer cada uma.</span></section>`}
+      <span>Na tela Hoje, marque o que come numa refeição (café da manhã, jantar...) e toque em “Salvar o que marquei como refeição”, ou salve um dos cardápios prontos abaixo. Depois é só escolher aqui em quais dias você vai comer cada uma.</span></section>`}
+    ${blocoCardapios()}
     ${lista.length ? `<section class="cartao">
       <div class="cartao-topo"><h2>Lista de compras</h2><span class="suave">${faltam ? `faltam ${faltam}` : 'tudo comprado'}</span></div>
       <span class="suave">Para a semana inteira do plano.${total > 0 ? ` Custo estimado: <b>${reais(total)}</b>${semPreco ? ` (${semPreco} ${semPreco > 1 ? 'itens' : 'item'} sem preço)` : ''}.` : ''}</span>
@@ -774,6 +776,36 @@ function telaPlano(seletor) {
       ${fechada('plano:precos') ? '' : `<div class="cartao"><span class="suave">Coloque o preço que você paga no mercado. Ovo, latas e cápsulas: por unidade; o resto: por kg (ou litro).</span>${linhasPreco}</div>`}
     </section>` : ''}
   </div>`;
+}
+
+// Cardápios prontos: receitas com os alimentos do app que viram refeição com um toque.
+function blocoCardapios() {
+  const cat = catalogo();
+  const refs = est.refeicoes ?? [];
+  const chave = 'plano:prontos';
+  const grupos = TIPOS.map((t) => {
+    const cards = CARDAPIOS.filter((c) => c.tipo === t.id && Object.keys(c.itens).every((id) => cat[id])).map((c) => {
+      const n = somarDia({ itens: c.itens }, cat);
+      const salvo = jaSalvo(refs, c);
+      const itens = Object.entries(c.itens).map(([id, q]) => qtdTxt(cat[id], q)).join(', ');
+      return `<div class="cartao cardapio">
+        <div class="cartao-topo"><strong>${esc(c.nome)}</strong>${salvo ? '<span class="tag tag-salvo">nas refeições</span>' : ''}</div>
+        <span class="suave">${fmt(n.kcal)} kcal · ${fmt(n.prot)} g proteína · ${fmt(n.carb)} g carbo · ${fmt(n.gord)} g gordura</span>
+        <span>${esc(itens)}</span>
+        <details><summary>Como fazer</summary><p>${esc(c.preparo)}</p></details>
+        <div class="acoes acoes-espaco">
+          ${salvo ? `<button class="btn btn-texto-perigo" data-acao="pronto-tirar" data-id="${esc(c.id)}">Tirar das refeições</button>`
+            : `<button class="btn btn-contorno" data-acao="pronto-salvar" data-id="${esc(c.id)}">Salvar nas refeições</button>`}
+          <button class="btn btn-primario" data-acao="pronto-comi" data-id="${esc(c.id)}">Comi hoje</button></div>
+        ${ui.prontoComi === c.id ? '<span class="st-ok" role="status">Marcado no Hoje.</span>' : ''}
+      </div>`;
+    }).join('');
+    return cards ? `<h3 class="cardapio-tipo">${t.nome}</h3>${cards}` : '';
+  }).join('');
+  return `<section class="categoria">
+    ${cabecalhoCategoria(chave, 'Cardápios prontos', `${CARDAPIOS.length} receitas`)}
+    ${fechada(chave) ? '' : `<span class="suave">Receitas montadas com os alimentos do app. “Salvar nas refeições” coloca a receita no Hoje e aqui no plano; “Comi hoje” já marca os itens no dia.</span>${grupos}`}
+  </section>`;
 }
 
 function telaPerfil() {
@@ -1013,7 +1045,29 @@ const ACOES = {
     for (const [id, q] of Object.entries(soma)) aplicarQtd(id, (Number(d.itens?.[id]) || 0) + q);
     persistir();
   },
-  'alim-vista': (el) => { ui.alimVista = el.dataset.v; },
+  'alim-vista': (el) => { ui.alimVista = el.dataset.v; ui.prontoComi = null; },
+  'pronto-salvar': (el) => {
+    const c = CARDAPIOS.find((x) => x.id === el.dataset.id);
+    if (!c || jaSalvo(est.refeicoes, c)) return;
+    (est.refeicoes ??= []).push(refeicaoDe(c));
+    persistir();
+  },
+  'pronto-tirar': (el) => {
+    est.refeicoes = (est.refeicoes ?? []).filter((r) => r.id !== `pronto-${el.dataset.id}`);
+    est.plano = limparApagadas(plano(), est.refeicoes);
+    persistir();
+  },
+  'pronto-comi': (el) => {
+    const c = CARDAPIOS.find((x) => x.id === el.dataset.id);
+    if (!c) return;
+    const d = diaDe(ui.hoje);
+    const antes = ui.dia;
+    ui.dia = ui.hoje; // aplicarQtd usa o dia aberto
+    for (const [id, q] of Object.entries(c.itens)) aplicarQtd(id, (Number(d.itens?.[id]) || 0) + q);
+    ui.dia = antes;
+    persistir();
+    ui.prontoComi = c.id; // mostra a confirmação no cartão
+  },
   'plano-dia': (el) => { ui.planoDia = Number(el.dataset.v); },
   'plano-ref': (el) => { est.plano = alternarRefeicao(plano(), ui.planoDia, el.dataset.id); persistir(); },
   'plano-copiar': () => { est.plano = copiarParaTodos(plano(), ui.planoDia); persistir(); },
