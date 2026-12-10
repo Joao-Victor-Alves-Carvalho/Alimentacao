@@ -17,3 +17,11 @@ jobs:
       - run: npm run check
       - name: JSON dos alimentos é válido
         run: node -e "JSON.parse(require('fs').readFileSync('data/alimentos.json','utf8'))"
+      # Testes de tela: abrem o app num Chromium simulando um iPhone.
+      # O Playwright só é instalado aqui (o app continua sem dependências).
+      - name: Instalar navegador dos testes de tela
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Testes de tela (iPhone simulado)
+        run: npm run e2e
