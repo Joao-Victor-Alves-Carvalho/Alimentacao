@@ -747,9 +747,23 @@ function telaPerfil() {
   </div>`;
 }
 
-// Aba Academia (alarmes, cronômetro, temporizadores) vive em academia-tela.js.
+// Ao terminar um treino registrado na Academia, o dia vira "dia de treino" e a
+// musculação entra com os minutos do treino (se o dia já tinha outra modalidade,
+// só o tipo do dia muda, para não apagar o que o João marcou).
+function marcarTreino(chave, minutos) {
+  const d = garantirDia(chave);
+  d.tipo = 'treino';
+  if (!d.treino?.modalidade || d.treino.modalidade === 'musculacao') {
+    d.treino = { modalidade: 'musculacao', intensidade: 'moderada', ...d.treino, minutos: Math.max(Number(d.treino?.minutos) || 0, minutos) };
+  }
+  persistir();
+  return true;
+}
+
+// Aba Academia (treino, alarmes, cronômetro, temporizadores) vive em academia-tela.js.
 const academia = criarAcademia({
   estado: () => est, persistir, render: () => render(), abaAtual: () => ui.aba, esc,
+  hoje: () => chaveData(), marcarTreino,
 });
 const TELAS = {
   hoje: telaHoje, analise: telaAnalise, historico: telaHistorico, alimentos: telaAlimentos,

@@ -9,8 +9,9 @@ import {
   zerarCrono, voltaAtual, marcarVolta, extremosVoltas, textoRepetir, verificarAlarmes,
   proximoDisparo, ordenarAlarmes, novoAlarme, lerDuracao, rotuloAtalho, adicionarAtalho,
 } from './academia.js';
+import { criarTreino } from './treino-tela.js';
 
-const TITULOS = { alarmes: 'Alarmes', cronometro: 'Cronômetro', temporizadores: 'Temporizadores' };
+const TITULOS = { treino: 'Treino', alarmes: 'Alarmes', cronometro: 'Cronômetro', temporizadores: 'Temporizadores' };
 const LIMITES = { h: 23, m: 59, s: 59 };
 const ALTURA_RODA = 40; // px de cada número na roda
 const ANEL = { pequeno: { r: 20, w: 4, caixa: 48 }, grande: { r: 120, w: 10, caixa: 260 } };
@@ -29,13 +30,18 @@ const ic = (nome, t = 22) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24
 const PLAY = (t = 22) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>`;
 const PAUSA = (t = 18) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>`;
 
-export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
+export function criarAcademia({ estado, persistir, render, abaAtual, esc, hoje, marcarTreino }) {
   // Estado salvo (no aparelho) e estado só da tela.
   const A = () => {
     const e = estado();
-    if (!e.academia || !e.academia.cronometro || !e.academia.atalhos) e.academia = normalizarAcademia(e.academia);
+    if (!e.academia || !e.academia.cronometro || !e.academia.atalhos || !e.academia.treino) e.academia = normalizarAcademia(e.academia);
     return e.academia;
   };
+  const treino = criarTreino({
+    academia: A, persistir, esc, hoje, marcarTreino,
+    padraoMs: () => A().padrao.ms,
+    iniciarDescanso: (ms) => iniciarDescanso(ms),
+  });
   const ui = {
     editando: false, sel: new Set(), rascunho: null, alarme: null, ajustes: false,
     novo: false, // janela "Novo temporizador" aberta
@@ -191,7 +197,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
   async function atualizarTela() {
     const a = A();
     const precisa = a.telaLigada && document.visibilityState === 'visible'
-      && (a.timers.some((t) => t.estado === 'rodando') || rodando(a.cronometro));
+      && (a.timers.some((t) => t.estado === 'rodando') || rodando(a.cronometro) || treino.tempoSessao(0) !== '');
     const antes = estadoTela;
     if (!precisa) {
       estadoTela = null;
@@ -284,6 +290,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
       const [tipo, id] = el.dataset.tick.split(':');
       if (tipo === 'crono') { el.textContent = formatarCrono(decorrido(a.cronometro, agora)); continue; }
       if (tipo === 'volta') { el.textContent = formatarCrono(voltaAtual(a.cronometro, agora)); continue; }
+      if (tipo === 'sessao') { el.textContent = treino.tempoSessao(agora); continue; }
       const t = a.timers.find((x) => x.id === id);
       if (!t) continue;
       if (tipo === 't') el.textContent = formatarTimer(restante(t, agora));
@@ -553,14 +560,43 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
   function seletorSecao() {
     const a = A();
     const seg = (id, nome) => `<button data-acao="acad-aba" data-v="${id}" aria-pressed="${a.aba === id}">${nome}</button>`;
-    return `<div class="seg seg-3" role="group" aria-label="Seção da Academia">
-      ${seg('alarmes', 'Alarmes')}${seg('cronometro', 'Cronômetro')}${seg('temporizadores', 'Temporizador')}</div>`;
+    return `<div class="seg seg-4" role="group" aria-label="Seção da Academia">
+      ${seg('treino', 'Treino')}${seg('alarmes', 'Alarmes')}${seg('cronometro', 'Cronômetro')}${seg('temporizadores', 'Timer')}</div>`;
+  }
+
+  // Descanso entre séries: um temporizador marcado como do treino (só um por vez).
+  function iniciarDescanso(ms) {
+    const a = A();
+    const agora = Date.now();
+    destravar();
+    for (const t of a.timers) if (t.origem === 'treino') tirarDaFila(t.id);
+    a.timers = [{ ...novoTimer(ms, 'Descanso', a.padrao.som, agora), origem: 'treino' }, ...a.timers.filter((t) => t.origem !== 'treino')];
+    persistir();
+    atualizarTela();
+  }
+  function faixaDescanso() {
+    const t = A().timers.find((x) => x.origem === 'treino' && x.estado !== 'terminado');
+    if (!t) return '';
+    const rod = t.estado === 'rodando';
+    return `<div class="descanso-faixa" role="status">
+      <span class="item-txt"><span class="suave">Descanso${rod ? '' : ' · pausado'}</span><span class="descanso-tempo" data-tick="t:${t.id}" role="timer">${formatarTimer(restante(t, Date.now()))}</span></span>
+      <button class="btn btn-contorno" data-acao="acad-mais1" data-id="${t.id}">+1 min</button>
+      <button class="btn btn-contorno" data-acao="acad-cancelar" data-id="${t.id}">Pular</button></div>`;
+  }
+  function telaTreino() {
+    return treino.tela({
+      topo: barraTopo('', botaoAjustes()),
+      secao: seletorSecao(),
+      ajustes: ui.ajustes ? ajustes() : '',
+      descanso: `${avisoSom()}${faixaDescanso()}`,
+      barraVoltar: (txt, acao) => barraTopo(`<button class="btn btn-link btn-voltar" data-acao="${acao}">${ic('voltar', 20)} ${txt}</button>`, ''),
+    });
   }
 
   function tela() {
     const a = A();
     if (ui.novo) setTimeout(posicionarRodas, 0);
-    const corpo = a.aba === 'alarmes' ? telaAlarmes() : a.aba === 'cronometro' ? telaCrono() : telaTimers();
+    const corpo = a.aba === 'treino' ? telaTreino() : a.aba === 'alarmes' ? telaAlarmes() : a.aba === 'cronometro' ? telaCrono() : telaTimers();
     return `<div class="tela tela-academia" aria-label="Academia · ${TITULOS[a.aba]}">${corpo}</div>`;
   }
 
@@ -724,8 +760,12 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     },
   };
 
+  Object.assign(acoes, treino.acoes);
+
   // Campos (evento "change"). Devolve true se o campo era da Academia.
   function aoMudar(el) {
+    const tr = treino.aoMudar(el);
+    if (tr) { if (tr !== 'sem-render') render(); return true; }
     if (el.form?.id === 'form-alarme' && ui.alarme) {
       if (el.name === 'adiar') ui.alarme.adiar = el.checked;
       else if (['hora', 'rotulo', 'som'].includes(el.name)) ui.alarme[el.name] = el.value;
@@ -780,6 +820,7 @@ export function criarAcademia({ estado, persistir, render, abaAtual, esc }) {
     esperaRoda[k] = setTimeout(() => lerRoda(el), 90);
   }
   function aoTeclar(e) {
+    if (treino.aoTeclar(e)) { render(); return; }
     const el = e.target;
     if (!(el instanceof Element) || !el.matches('[data-roda]')) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

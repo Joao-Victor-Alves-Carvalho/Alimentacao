@@ -38,7 +38,12 @@ os 9 aminoácidos essenciais, com metas por **dia de treino / dia comum** e por
   últimos 7 dias, lista de dias.
 - **Alimentos**: cardápio por categoria, lista rápida liga/desliga, apagar,
   cadastro manual.
-- **Academia** (inspirada no Relógio do iPhone): **Alarmes** (hora, nome,
+- **Academia** (inspirada no Relógio do iPhone): **Treino** (registro de
+  musculação: começar treino, adicionar exercícios, registrar séries de carga ×
+  repetições já preenchidas com a última vez, descanso automático entre séries
+  pelo temporizador, selo de recorde pelo 1RM estimado de Epley, histórico de
+  treinos e evolução por exercício; ao terminar, o dia vira "dia de treino" com
+  os minutos de musculação), **Alarmes** (hora, nome,
   dias, som, soneca de 9 min, liga/desliga), **Cronômetro** (voltas, mais rápida
   e mais lenta) e **Temporizadores** (lista de ativos com pausar no anel e ×;
   tocar abre o detalhe com anel grande, horário de término e +1 min). O novo
@@ -69,6 +74,7 @@ Sem build: HTML, CSS e JavaScript puros (módulos ES). Não há dependências.
 | `js/armazenamento.js` | Estado no `localStorage`, datas, backup |
 | `js/app.js` | Telas e eventos (renderiza HTML por string, eventos por `data-acao`) |
 | `js/academia.js` | Funções puras da Academia: temporizadores, recentes, cronômetro, alarmes |
+| `js/treino.js`, `js/treino-tela.js` | Registro de treino: lógica pura (sessões, séries, 1RM, evolução) e a seção Treino da Academia |
 | `js/academia-tela.js` | Tela da Academia, som (Web Audio), tela ligada (Wake Lock), avisos |
 | `data/alimentos.json` | Alimentos padrão, valores **por 100 g** (ou 100 ml) |
 | `sw.js` | Service worker (offline). **Aumente `VERSAO` a cada mudança no app.** |
