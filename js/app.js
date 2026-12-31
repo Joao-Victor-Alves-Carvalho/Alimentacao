@@ -16,6 +16,8 @@ import {
   custoDoDia, listaCompras, textoCompra, precoPorUnidade, reais,
 } from './plano.js';
 import { TIPOS, CARDAPIOS, refeicaoDe, jaSalvo } from './cardapios.js';
+import { itemDeAlimento } from './compras.js';
+import { criarCozinha } from './cozinha-tela.js';
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const DIAS_LONGOS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -30,7 +32,7 @@ const ui = {
   aba: 'hoje', hoje: chaveData(), dia: chaveData(),
   analiseAberta: false, confirmar: null, form: false, histN: 14, erro: null, aviso: null,
   salvandoRefeicao: false, buscaAlimento: '',
-  alimVista: 'cardapio', planoDia: new Date().getDay(), // Alimentos: 'cardapio' | 'plano'
+  alimVista: 'cardapio', planoDia: new Date().getDay(), // Alimentos: 'cardapio' | 'receitas' | 'plano' | 'compras'
 };
 
 // ---------- utilidades ----------
@@ -661,6 +663,16 @@ function formulario() {
   </form>`;
 }
 
+// Seções da aba Alimentos. Receitas e Compras são módulos opcionais (Perfil → Módulos).
+function seletorAlimentos() {
+  const compras = cozinha.ligado('compras');
+  const vistas = [['cardapio', 'Cardápio'], ...(cozinha.ligado('receitas') ? [['receitas', 'Receitas']] : []),
+    ['plano', compras ? 'Plano' : 'Plano e compras'], ...(compras ? [['compras', 'Compras']] : [])];
+  const atual = vistas.some(([v]) => v === ui.alimVista) ? ui.alimVista : 'cardapio';
+  return `<div class="seg seg-${vistas.length}" role="group" aria-label="Seção de Alimentos">
+    ${vistas.map(([v, n]) => `<button data-acao="alim-vista" data-v="${v}" aria-pressed="${atual === v}">${n}</button>`).join('')}</div>`;
+}
+
 function telaAlimentos() {
   const cartaoAlimento = (a) => {
     const p = porcaoInfo(a);
@@ -691,10 +703,10 @@ function telaAlimentos() {
   }).join('');
   const temPadraoRemovido = est.removidos.some((id) => padrao.some((a) => a.id === id));
 
-  const seletor = `<div class="seg" role="group" aria-label="Seção de Alimentos">
-      <button data-acao="alim-vista" data-v="cardapio" aria-pressed="${ui.alimVista !== 'plano'}">Cardápio</button>
-      <button data-acao="alim-vista" data-v="plano" aria-pressed="${ui.alimVista === 'plano'}">Plano e compras</button></div>`;
+  const seletor = seletorAlimentos();
   if (ui.alimVista === 'plano') return telaPlano(seletor);
+  if (ui.alimVista === 'receitas' && cozinha.ligado('receitas')) return cozinha.telaReceitas();
+  if (ui.alimVista === 'compras' && cozinha.ligado('compras')) return cozinha.telaCompras();
 
   return `<div class="tela">
     <div><p class="rotulo">Alimentos</p><h1>Meu cardápio</h1></div>
@@ -763,13 +775,15 @@ function telaPlano(seletor) {
     </section>
     <section class="cartao"><h2>Semana</h2><div class="plano-semana">${semana}</div></section>`
     : `<section class="faixa faixa-info"><strong>Primeiro, salve suas refeições</strong>
-      <span>Na tela Hoje, marque o que come numa refeição (café da manhã, jantar...) e toque em “Salvar o que marquei como refeição”, ou salve um dos cardápios prontos abaixo. Depois é só escolher aqui em quais dias você vai comer cada uma.</span></section>`}
-    ${blocoCardapios()}
+      <span>Na tela Hoje, marque o que come numa refeição (café da manhã, jantar...) e toque em “Salvar o que marquei como refeição”, ou salve ${cozinha.ligado('receitas') ? 'uma das receitas' : 'um dos cardápios prontos abaixo'}. Depois é só escolher aqui em quais dias você vai comer cada uma.</span></section>`}
+    ${cozinha.ligado('receitas') ? `<button class="btn btn-contorno btn-largo" data-acao="abrir-receitas">Escolher refeições nas receitas</button>` : blocoCardapios()}
     ${lista.length ? `<section class="cartao">
       <div class="cartao-topo"><h2>Lista de compras</h2><span class="suave">${faltam ? `faltam ${faltam}` : 'tudo comprado'}</span></div>
       <span class="suave">Para a semana inteira do plano.${total > 0 ? ` Custo estimado: <b>${reais(total)}</b>${semPreco ? ` (${semPreco} ${semPreco > 1 ? 'itens' : 'item'} sem preço)` : ''}.` : ''}</span>
       <div class="lista-compras">${linhasCompra}</div>
       ${lista.some((it) => it.comprado) ? '<button class="btn btn-contorno" data-acao="plano-desmarcar">Desmarcar tudo (nova semana)</button>' : ''}
+      ${cozinha.ligado('compras') && faltam ? `<button class="btn btn-primario" data-acao="plano-para-compras">Pôr na minha lista de compras</button>
+        <span class="suave">Vai só o que não está marcado. Arroz, feijão e carnes já vão convertidos para o peso cru (aproximado).</span>` : ''}
     </section>
     <section class="categoria">
       ${cabecalhoCategoria('plano:precos', 'Preços', 'para estimar o custo')}
@@ -843,6 +857,12 @@ function telaPerfil() {
     </section>
     ${cartaoExames()}
     <section class="cartao">
+      <h2>Módulos opcionais</h2>
+      ${[['receitas', 'Receitas', 'Biblioteca de receitas na aba Alimentos'], ['compras', 'Lista de compras', 'Lista do mercado na aba Alimentos']].map(([k, n, d]) => `<div class="perfil-linha"><span class="item-txt"><span>${n}</span><span class="suave">${d}</span></span>
+        <button class="interruptor" role="switch" aria-checked="${cozinha.ligado(k)}" data-acao="modulo" data-k="${k}" aria-label="${n}"><span></span></button></div>`).join('')}
+      <p class="suave">Desligar só esconde: nada do que você cadastrou é apagado.</p>
+    </section>
+    <section class="cartao">
       <h2>Aparência</h2>
       <div class="pills" role="group" aria-label="Tema">
         ${[['claro', 'Claro'], ['escuro', 'Escuro'], ['sistema', 'Automático']].map(([v, n]) => `<button class="pill" data-acao="tema" data-v="${v}" aria-pressed="${est.tema === v}">${n}</button>`).join('')}
@@ -875,6 +895,12 @@ function marcarTreino(chave, minutos) {
 const academia = criarAcademia({
   estado: () => est, persistir, render: () => render(), abaAtual: () => ui.aba, esc,
   hoje: () => chaveData(), marcarTreino,
+});
+// Módulos opcionais Receitas e Lista de compras vivem em cozinha-tela.js.
+const cozinha = criarCozinha({
+  estado: () => est, persistir, render: () => render(), esc, fmt, num, icone, ICONES, catalogo, ativos, dataCurta,
+  hoje: () => chaveData(), registrarHoje, seletor: seletorAlimentos,
+  abrirVista: (v) => { ui.alimVista = v; scrollTo(0, 0); },
 });
 const TELAS = {
   hoje: telaHoje, analise: telaAnalise, historico: telaHistorico, alimentos: telaAlimentos,
@@ -911,6 +937,15 @@ function aplicarQtd(id, qtd, alimento) {
     delete d.itens[id];
     delete d.base[id];
   }
+}
+// Soma itens ({ alimentoId: qtd }) ao dia de hoje, qualquer que seja o dia aberto.
+function registrarHoje(itens) {
+  const antes = ui.dia;
+  ui.dia = ui.hoje; // aplicarQtd usa o dia aberto
+  const d = diaDe(ui.hoje);
+  for (const [id, q] of Object.entries(itens)) aplicarQtd(id, (Number(d.itens?.[id]) || 0) + q);
+  ui.dia = antes;
+  persistir();
 }
 function setQtd(id, qtd) {
   aplicarQtd(id, qtd);
@@ -1060,17 +1095,20 @@ const ACOES = {
   'pronto-comi': (el) => {
     const c = CARDAPIOS.find((x) => x.id === el.dataset.id);
     if (!c) return;
-    const d = diaDe(ui.hoje);
-    const antes = ui.dia;
-    ui.dia = ui.hoje; // aplicarQtd usa o dia aberto
-    for (const [id, q] of Object.entries(c.itens)) aplicarQtd(id, (Number(d.itens?.[id]) || 0) + q);
-    ui.dia = antes;
-    persistir();
+    registrarHoje(c.itens);
     ui.prontoComi = c.id; // mostra a confirmação no cartão
   },
   'plano-dia': (el) => { ui.planoDia = Number(el.dataset.v); },
   'plano-ref': (el) => { est.plano = alternarRefeicao(plano(), ui.planoDia, el.dataset.id); persistir(); },
   'plano-copiar': () => { est.plano = copiarParaTodos(plano(), ui.planoDia); persistir(); },
+  'plano-para-compras': () => {
+    const cat = catalogo();
+    const itens = listaCompras(plano(), est.refeicoes ?? [], cat).filter((it) => !it.comprado).map((it) => itemDeAlimento(cat[it.id], it.qtd));
+    // "minimo": tocar de novo não dobra a compra.
+    cozinha.porNaLista(itens, { minimo: true });
+    ui.alimVista = 'compras'; scrollTo(0, 0);
+  },
+  modulo: (el) => { const k = el.dataset.k; est.modulos = { ...est.modulos, [k]: !cozinha.ligado(k) }; persistir(); },
   'plano-desmarcar': () => { plano().comprados = {}; persistir(); },
   'refeicao-apagar': (el) => {
     est.refeicoes = (est.refeicoes ?? []).filter((r) => r.id !== el.dataset.id);
@@ -1112,7 +1150,7 @@ const ACOES = {
   importar: () => document.getElementById('arquivo-backup')?.click(),
   recarregar: () => { ui.erro = null; iniciar(); },
 };
-Object.assign(ACOES, academia.acoes);
+Object.assign(ACOES, academia.acoes, cozinha.acoes);
 
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-acao]');
@@ -1125,14 +1163,14 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('input', (e) => {
-  if (e.target.id !== 'busca-alimento') return;
+  if (e.target.id !== 'busca-alimento') { cozinha.aoDigitar(e.target); return; }
   ui.buscaAlimento = e.target.value;
   document.getElementById('registro-alimentos').innerHTML = registroAlimentos(diaDe(ui.dia));
 });
 
 document.addEventListener('change', async (e) => {
   const el = e.target;
-  if (academia.aoMudar(el)) return;
+  if (academia.aoMudar(el) || cozinha.aoMudar(el)) return;
   if (el.matches('[data-qtd]')) setQtd(el.dataset.qtd, num(el.value));
   else if (el.matches('[data-comprado]')) {
     const P = plano();
@@ -1173,6 +1211,7 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('submit', (e) => {
   if (e.target.id === 'form-alarme') { e.preventDefault(); academia.aoEnviar(e.target); return; }
+  if (cozinha.aoEnviar(e.target)) { e.preventDefault(); return; }
   if (e.target.id === 'form-refeicao') {
     e.preventDefault();
     const f = new FormData(e.target);

@@ -1,7 +1,7 @@
 // Service worker: deixa o app abrir sem internet.
 // Estratégia: rede primeiro (pega sempre a versão nova) e, sem rede, usa o cache.
 // Ao mudar arquivos do app, aumente VERSAO.
-const VERSAO = 'alimentacao-v23';
+const VERSAO = 'alimentacao-v24';
 const ARQUIVOS = [
   './',
   'index.html',
@@ -18,6 +18,9 @@ const ARQUIVOS = [
   'js/treino-tela.js',
   'js/plano.js',
   'js/cardapios.js',
+  'js/compras.js',
+  'js/receitas.js',
+  'js/cozinha-tela.js',
   'data/alimentos.json',
   'icones/icone-192.png',
   'icones/icone-512.png',

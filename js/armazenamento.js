@@ -19,6 +19,12 @@ export function estadoVazio() {
     refeicoes: [], // [{ id, nome, itens: {id: qtd} }]
     pesos: [], // [{ data, kg }]
     exames: [], // [{ k, valor, data }]
+    // Módulos opcionais (receitas.js e compras.js)
+    modulos: {}, // { receitas: false } esconde o módulo; sem valor = ligado
+    receitas: [], // [{ id, nome, tipo, tempo, porcoes, preparo, etiquetas, ingredientes: [{ nome, qtd, un, alimento? }] }]
+    receitasFavoritas: {}, // { receitaId: true }
+    despensa: {}, // { produto: true } o que tem em casa
+    compras: null, // { itens: [...], historico: [{ id, data, itens }] }
   };
 }
 
