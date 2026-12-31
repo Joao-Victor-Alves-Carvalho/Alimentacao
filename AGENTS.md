@@ -42,7 +42,21 @@ os 9 aminoácidos essenciais, com metas por **dia de treino / dia comum** e por
   compras** da semana (marcar comprado) e preços (por unidade ou por kg). No
   Hoje, o botão **"+ Plano de hoje"** marca as refeições planejadas.
   **Cardápios prontos** (receitas só com alimentos do app, em `js/cardapios.js`):
-  "Salvar nas refeições" (entra no Hoje e no plano) ou "Comi hoje".
+  "Salvar nas refeições" (entra no Hoje e no plano) ou "Comi hoje"; com o
+  módulo Receitas ligado, eles aparecem na biblioteca em vez do Plano.
+- **Módulos opcionais** (na aba Alimentos; ligar/desligar em *Perfil → Módulos
+  opcionais*; desligar só esconde, nunca apaga dados):
+  - **Receitas**: receitas do João + cardápios prontos, com ingredientes, preparo,
+    rendimento, tempo e etiquetas livres. Ingrediente que existe no cardápio conta
+    nos nutrientes; texto livre fica só na receita. "O que tenho em casa" sugere
+    receitas em que faltam no máximo 2 ingredientes. Filtros: tempo, até 4
+    ingredientes, favoritas, minhas, etiquetas. "Registrar no Hoje" (por porção,
+    sempre no dia de hoje), "Salvar nas refeições" e "Pôr na lista de compras".
+    **Sem restrição alimentar automática**: preferências são só as que o João marcar.
+  - **Lista de compras**: itens manuais, das receitas ou do plano da semana, por
+    seção do mercado, com quantidade e unidade; editar, marcar, remover; "Concluir
+    compra" guarda os marcados no histórico (dá para usar de novo) e os marca em
+    "O que tenho em casa". A lista calculada do Plano (com preços) continua lá.
 - **Academia** (inspirada no Relógio do iPhone): **Treino** (registro de
   musculação: começar treino, adicionar exercícios, registrar séries de carga ×
   repetições já preenchidas com a última vez, descanso automático entre séries
@@ -81,6 +95,8 @@ Sem build: HTML, CSS e JavaScript puros (módulos ES). Não há dependências.
 | `js/academia.js` | Funções puras da Academia: temporizadores, recentes, cronômetro, alarmes |
 | `js/cardapios.js` | Cardápios prontos (receitas com ids de `data/alimentos.json`) |
 | `js/plano.js` | Funções puras do plano da semana: refeições por dia, nutrientes, custo, lista de compras |
+| `js/receitas.js`, `js/compras.js` | Funções puras dos módulos Receitas e Lista de compras |
+| `js/cozinha-tela.js` | Telas dos dois módulos (mesmo padrão da Academia: `criarCozinha({...})`) |
 | `js/treino.js`, `js/treino-tela.js` | Registro de treino: lógica pura (sessões, séries, 1RM, evolução) e a seção Treino da Academia |
 | `js/academia-tela.js` | Tela da Academia, som (Web Audio), tela ligada (Wake Lock), avisos |
 | `data/alimentos.json` | Alimentos padrão, valores **por 100 g** (ou 100 ml) |
