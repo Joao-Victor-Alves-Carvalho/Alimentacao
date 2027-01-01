@@ -71,6 +71,16 @@ test('várias receitas: soma antes de arredondar e tira o que já tem em casa', 
   assert.deepEqual(r.tenho, ['Cebola', 'Ovo']);
 });
 
+test('duas meias unidades de ingrediente livre pedem só uma unidade', () => {
+  const receita = montarReceita({ id: 'rec-livre', porcoes: 2, ingredientes: [
+    { nome: 'Mangostão fictício', qtd: 1, un: 'un' },
+  ] }, alimentos);
+  const escolhidas = [{ receita, porcoes: 1 }, { receita, porcoes: 1 }];
+  assert.deepEqual(comprasDasReceitas(escolhidas, cat, {}).itens, [
+    { nome: 'Mangostão fictício', qtd: 1, un: 'un' },
+  ]);
+});
+
 test('ingrediente informado à mão vale para receitas e guarda o nome digitado', () => {
   const d = informarDespensa(informarDespensa({}, '  Batata yacon ', alimentos), 'Ovo', alimentos);
   assert.ok(d.ovo);
