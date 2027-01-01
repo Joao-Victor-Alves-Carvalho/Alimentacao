@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { servir } from './servidor.mjs';
-import { APARELHOS, NAVEGADOR, RAIZ, dadosFicticios, extrairV25, instalarAtual, motor } from './apoio.mjs';
+import { APARELHOS, NAVEGADOR, RAIZ, dadosFicticios, extrairV25, instalarAtual, motor, recarregar } from './apoio.mjs';
 
 const CHAVE = 'alimentacao:v1';
 let navegador;
@@ -35,7 +35,7 @@ async function abrir(aparelho = 'iphone-15', opcoes = {}) {
 }
 async function semear(p) {
   await p.evaluate(([k, e]) => localStorage.setItem(k, JSON.stringify(e)), [CHAVE, await p.evaluate(dadosFicticios)]);
-  await p.reload();
+  await recarregar(p);
   await p.waitForSelector('.item');
 }
 
@@ -80,7 +80,7 @@ test('v25 publicada → Ambrosia: mesmos registros, backup nos dois sentidos, of
   await controlada(p);
   assert.equal(await p.inputValue('#busca-alimento'), 'batat', 'não recarrega sozinho');
   assert.deepEqual(await p.evaluate(() => caches.keys()), ['alimentacao-v26']);
-  await p.reload();
+  await recarregar(p);
   await p.waitForSelector('.item');
   assert.equal(await p.title(), 'Ambrosia');
   assert.equal(await p.evaluate(() => JSON.stringify(Object.entries(localStorage).sort())), antes, 'armazenamento idêntico byte a byte');
@@ -155,7 +155,7 @@ test('v25 publicada → Ambrosia: mesmos registros, backup nos dois sentidos, of
   await off.evaluate(() => document.fonts.load('20px Marcellus'));
   assert.ok(await off.evaluate(() => [...document.fonts].some((f) => f.family.includes('Marcellus') && f.status === 'loaded')), 'fonte vem do cache');
   await off.click('[data-acao=mais][data-id=ovo]');
-  await off.reload();
+  await recarregar(off);
   await off.waitForSelector('.item');
   assert.equal(await off.inputValue('[data-qtd=ovo]'), '2');
   assert.deepEqual(erros, []);
@@ -179,7 +179,7 @@ test('volta atrás: a v25 abre os dados já usados pelo Ambrosia', async (t) => 
   e.compras.listas = [{ id: 'l', nome: 'Mês', itens: e.compras.itens }];
   Object.values(e.dias)[0].receitas = [{ id: 'rr1', receita: 'rec-1', nome: 'Panqueca fictícia', porcoes: 1, itens: { ovo: 1 }, kcal: 78 }];
   await p.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [CHAVE, e]);
-  await p.reload();
+  await recarregar(p);
   await p.waitForSelector('.item');
   for (const a of ['hoje', 'analise', 'historico', 'perfil']) await aba(p, a);
   for (const v of ['receitas', 'plano', 'compras']) await vista(p, v);
@@ -337,7 +337,7 @@ test('saúde: exame só fica guardado, suplemento não é sugerido e lembrete po
   const { p, ctx, erros } = await abrir();
   await semear(p);
   await p.evaluate(([k]) => { const e = JSON.parse(localStorage.getItem(k)); e.pesos = [{ data: '2020-01-01', kg: 70 }]; localStorage.setItem(k, JSON.stringify(e)); }, [CHAVE]);
-  await p.reload();
+  await recarregar(p);
   await p.click('[data-acao=lembrete-peso]');
   assert.equal(await p.locator('#peso-hoje').count(), 0);
   assert.equal((await ler(p)).lembretePeso, false);

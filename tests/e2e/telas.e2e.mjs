@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { servir } from './servidor.mjs';
+import { recarregar } from './apoio.mjs';
 
 // require (e não import) para achar o Playwright instalado globalmente ou em node_modules.
 const playwright = createRequire(import.meta.url)('playwright');
@@ -67,7 +68,7 @@ test('registrar alimento soma calorias e continua salvo depois de reabrir', asyn
   await p.click('[data-acao=mais][data-id=ovo]');
   const depois = await kcal();
   assert.ok(depois > antes, `calorias não subiram (${antes} → ${depois})`);
-  await p.reload();
+  await recarregar(p);
   await p.waitForSelector('.item');
   assert.equal(await kcal(), depois);
   assert.equal(await p.inputValue('[data-qtd=ovo]'), '2');
@@ -173,7 +174,7 @@ for (const tema of ['light', 'dark']) {
     assert.match(await p.locator('.stats').innerText(), /65,5 kg/);
     await cabe('evolução do exercício');
     // Depois de reabrir, o histórico continua e o Hoje virou dia de treino.
-    await p.reload();
+    await recarregar(p);
     await p.waitForSelector('.item');
     assert.equal(await p.getAttribute('[data-acao=tipo][data-tipo=treino]', 'aria-pressed'), 'true');
     await aba(p, 'academia');
@@ -212,7 +213,7 @@ for (const tema of ['light', 'dark']) {
     await cabe('plano e compras');
     // Amanhã, no Hoje: "+ Plano de hoje" marca o Café de uma vez.
     await p.clock.fastForward(24 * 60 * 60 * 1000);
-    await p.reload();
+    await recarregar(p);
     await p.waitForSelector('.item');
     await p.click('[data-acao=usar-plano]');
     assert.equal(await p.inputValue('[data-qtd=ovo]'), '2');
@@ -289,7 +290,7 @@ for (const tema of ['light', 'dark']) {
     assert.match(await p.locator('.cartao-topo').innerText(), /Faltam 1/);
     await p.click('[data-acao=compras-concluir]');
     assert.equal(await p.locator('.compra-linha').count(), 1);
-    await p.reload();
+    await recarregar(p);
     await p.waitForSelector('.item');
     await aba(p, 'alimentos');
     await p.click('[data-acao=alim-vista][data-v=compras]');
@@ -369,7 +370,7 @@ for (const tema of ['light', 'dark']) {
     assert.equal(await p.inputValue('[data-qtd=ovo]'), '2');
     assert.equal(await p.locator('[data-acao=usar-refeicao]:has-text("Omelete do João")').count(), 1);
     // Reabrir: tudo continua salvo.
-    await p.reload();
+    await recarregar(p);
     await p.waitForSelector('.item');
     await aba(p, 'alimentos');
     await p.click('[data-acao=alim-vista][data-v=receitas]');
@@ -423,7 +424,7 @@ test('dados salvos por uma versão anterior continuam iguais', async () => {
     localStorage.setItem('alimentacao:v1', JSON.stringify(e));
     return e;
   });
-  await p.reload();
+  await recarregar(p);
   await p.waitForSelector('.item');
   await aba(p, 'alimentos');
   await p.click('[data-acao=alim-vista][data-v=compras]');

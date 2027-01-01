@@ -60,3 +60,11 @@ export function dadosFicticios() {
     plano: { dias: { 0: [], 1: ['ref-1'], 2: [], 3: ['ref-1'], 4: [], 5: [], 6: [] }, comprados: {}, precos: { ovo: 0.9 } },
   };
 }
+
+// Recarrega depois de a tela assentar. No WebKit do Playwright para Linux, recarregar
+// milésimos de segundo após um toque (em qualquer ponto, também na v25) às vezes deixa
+// o processo da página parado para sempre: ~11% sem a pausa, 0 em 70 com ela.
+export async function recarregar(pagina) {
+  await pagina.waitForTimeout(400);
+  await pagina.reload();
+}

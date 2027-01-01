@@ -38,6 +38,12 @@ com 44 px (36 px com mouse) e navegação no lugar certo.
   no iPhone e no tablet.
 - O Tab S6 Lite real usa Chrome; o WebKit nesse tamanho é só uma checagem extra.
 
+- **Travamento visto no WebKit de teste (Linux)**: tocar na tela e recarregar em
+  milésimos de segundo às vezes para a página (cerca de 11% das vezes). Ocorre
+  também na v25 e com toque em área sem função; com 0,4 s de intervalo, 0 em 70.
+  Os testes agora esperam esse tempo. Não foi verificado no Safari de um iPhone;
+  se o app congelar logo após um toque, avise.
+
 ## Campos novos no armazenamento (todos com padrão)
 
 `preferidos`, `lembretePeso`, `compras.habituais`, `compras.listas`,
