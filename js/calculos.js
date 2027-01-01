@@ -80,6 +80,22 @@ export function kcalExercicio(perfil, treino) {
   return (met - 1) * perfil.peso * (min / 60);
 }
 
+// Com IMC acima de 30, proteína e gordura em g por kg do peso total ficariam altas
+// demais e espremeriam o carboidrato. Por isso usam o peso de IMC 30 na mesma
+// altura (ajuste prático de cálculo, não é meta nem peso ideal).
+export const IMC_TETO_MACROS = 30;
+export const pesoParaMacros = ({ peso, altura }) => Math.min(peso, IMC_TETO_MACROS * (altura / 100) ** 2);
+// Mínimo de carboidrato por dia (RDA da IOM, 130 g): se as contas derem menos, a
+// gordura cede até 20% das calorias e depois a proteína até 1,2 g/kg.
+export const CARB_MINIMO = 130;
+// Piso do déficit: sem acompanhamento profissional, o app não propõe menos que
+// 1.200 kcal (F) ou 1.500 kcal (M) por dia, a menos que a própria manutenção já
+// seja menor (NHLBI/NIH, guia de tratamento do sobrepeso). Com IMC abaixo de 18,5
+// (OMS) o déficit não é aplicado.
+export const PISO_DEFICIT = { F: 1200, M: 1500 };
+export const IMC_MINIMO_DEFICIT = 18.5;
+export const imc = ({ peso, altura }) => peso / (altura / 100) ** 2;
+
 // Mifflin-St Jeor. No dia de treino: com detalhes (modalidade, minutos,
 // intensidade) soma o gasto estimado do exercício; sem detalhes, sobe o fator.
 // A fase (déficit, manutenção, bulking) ajusta calorias, proteína e gordura.
@@ -90,11 +106,24 @@ export function calcularMetas(perfil, tipo, treino = null) {
   const exercicio = tipo === 'treino' ? kcalExercicio(perfil, treino) : 0;
   const fator = tipo === 'treino' && exercicio === 0 ? base + EXTRA_TREINO : base;
   const fase = OBJETIVOS[objetivo] ?? OBJETIVOS.manter;
-  const kcal = (tmb * fator + exercicio) * fase.kcal;
-  const prot = peso * (tipo === 'treino' ? fase.protTreino : fase.protComum);
-  const gord = peso * fase.gord;
+  const manutencao = tmb * fator + exercicio;
+  let kcal = manutencao * fase.kcal;
+  let protegido = null; // 'imc' | 'piso' quando o déficit foi suavizado
+  if (fase.kcal < 1) {
+    const piso = Math.min(manutencao, PISO_DEFICIT[sexo] ?? PISO_DEFICIT.M);
+    if (imc(perfil) < IMC_MINIMO_DEFICIT) { kcal = manutencao; protegido = 'imc'; }
+    else if (kcal < piso) { kcal = piso; protegido = 'piso'; }
+  }
+  const ref = pesoParaMacros(perfil);
+  let prot = ref * (tipo === 'treino' ? fase.protTreino : fase.protComum);
+  let gord = ref * fase.gord;
+  // Com o peso de referência, a gordura não desce de 20% das calorias (faixa da IOM).
+  if (ref < peso) gord = Math.max(gord, (kcal * 0.2) / 9);
+  const falta = () => CARB_MINIMO * 4 - (kcal - prot * 4 - gord * 9); // kcal que faltam para o mínimo
+  if (falta() > 0) gord = Math.max(Math.min(gord, (kcal * 0.2) / 9), gord - falta() / 9);
+  if (falta() > 0) prot = Math.max(Math.min(prot, ref * 1.2), prot - falta() / 4);
   const carb = Math.max(0, (kcal - prot * 4 - gord * 9) / 4);
-  const metas = { tmb, kcal, exercicio, prot, carb, gord, ...metasMicros(perfil, kcal) };
+  const metas = { tmb, kcal, exercicio, protegido, prot, carb, gord, ...metasMicros(perfil, kcal) };
   for (const a of AMINOACIDOS) metas[a.k] = (a.mgPorKg * peso) / 1000;
   return metas;
 }
@@ -133,7 +162,7 @@ export function status(valor, meta, limite = false) {
 }
 
 export function contarNaMeta(tot, metas) {
-  const micros = MICROS.filter((n) => !n.limite);
+  const micros = MICROS.filter((n) => !n.limite && !n.semMeta);
   return {
     micros: micros.filter((n) => status(tot[n.k], metas[n.k]) === 'ok').length,
     microsTotal: micros.length,
@@ -158,6 +187,16 @@ export function resumoDia(dia, catalogo, perfil) {
 export const MAX_GRAMAS_SUGESTAO = 300;
 export const MAX_KCAL_SUGESTAO = 400;
 
+// Ingestão máxima tolerável por dia (UL da IOM, adultos) dos nutrientes que um
+// alimento comum do cardápio pode ultrapassar (ex.: selênio da castanha-do-pará).
+// Uma sugestão sozinha nunca passa disso.
+export const LIMITE_SUPERIOR = { se: 400, zn: 40, fe: 45, cu: 10, vitD: 100, ca: 2500 };
+
+// As sugestões automáticas usam só comida do dia a dia. Suplementos podem ser
+// registrados, mas o app não recomenda: isso é conversa com médico ou
+// nutricionista. Doces também ficam de fora (achocolatado não é dica de cálcio).
+export const paraSugerir = (alimentos) => alimentos.filter((a) => !['suplementos', 'doces'].includes(a.categoria));
+
 function passoMax(al) {
   const passo = al.medida ? 1 : 10;
   const kcalPorPasso = ((al.n.kcal || 0) * gramasDe(al, passo)) / 100;
@@ -165,7 +204,11 @@ function passoMax(al) {
   const porPeso = al.medida ? Math.min(8, Math.floor(MAX_GRAMAS_SUGESTAO / al.medida.gramas)) : MAX_GRAMAS_SUGESTAO;
   // Suplementos têm limite por dia (ex.: 1 cápsula de multivitamínico).
   const porDia = al.maxDia > 0 ? al.maxDia : Infinity;
-  return { passo, max: Math.max(0, Math.min(porKcal, porPeso, porDia)) };
+  const porLimite = Math.min(...Object.entries(LIMITE_SUPERIOR).map(([k, ul]) => {
+    const porPasso = ((al.n[k] || 0) * gramasDe(al, passo)) / 100;
+    return porPasso > 0 ? Math.floor(ul / porPasso) * passo : Infinity;
+  }));
+  return { passo, max: Math.max(0, Math.min(porKcal, porPeso, porDia, porLimite)) };
 }
 
 // Melhor alimento do cardápio para fechar um nutriente: maior densidade por caloria
@@ -187,24 +230,24 @@ export function sugerirPara(alvo, alimentos) {
   return { alimento: melhor.al, qtd: melhor.max, fornece: melhor.porUn * melhor.max, parcial: true };
 }
 
-// prioridade: chaves de nutrientes que os exames de sangue mostraram baixos.
-export function sugestoes(tot, metas, alimentos, prioridade = []) {
+// prioridade: nutrientes que o João escolheu acompanhar primeiro (no Perfil).
+export function sugestoes(tot, metas, todosAlimentos, prioridade = []) {
+  const alimentos = paraSugerir(todosAlimentos);
   const alvos = [];
   for (const n of MICROS) {
-    if (n.limite || tot[n.k] >= metas[n.k] * 0.9) continue;
+    if (n.limite || n.semMeta || tot[n.k] >= metas[n.k] * 0.9) continue;
     alvos.push({ ...n, meta: metas[n.k], falta: metas[n.k] - tot[n.k], ideia: IDEIAS[n.k] });
   }
   for (const n of AMINOACIDOS) {
     if (tot[n.k] >= metas[n.k] * 0.9) continue;
     alvos.push({ ...n, meta: metas[n.k], falta: metas[n.k] - tot[n.k], ideia: IDEIAS.amino });
   }
-  // Ordem: o que o exame mostrou baixo, depois os nutrientes do cérebro
-  // (foco mental é a prioridade do João), depois o resto.
+  // Ordem: o que o João escolheu, depois o quadro Cérebro, depois o resto.
   const peso = (a) => (prioridade.includes(a.k) ? 0 : CEREBRO.includes(a.k) ? 1 : 2);
   alvos.sort((a, b) => peso(a) - peso(b));
   for (const a of alvos) {
     a.cerebro = CEREBRO.includes(a.k);
-    a.exame = prioridade.includes(a.k);
+    a.preferido = prioridade.includes(a.k);
   }
   const lista = alvos.map((alvo) => ({ alvo, sugestao: sugerirPara(alvo, alimentos) }));
 
@@ -218,6 +261,8 @@ export function sugestoes(tot, metas, alimentos, prioridade = []) {
     if (falta <= alvo.meta * 0.1) continue;
     const s = sugerirPara({ ...alvo, falta }, alimentos);
     if (!s || s.parcial) continue;
+    // O total de um alimento no plano respeita o mesmo teto de uma sugestão.
+    if ((plano[s.alimento.id] ?? 0) + s.qtd > passoMax(s.alimento).max) continue;
     plano[s.alimento.id] = (plano[s.alimento.id] ?? 0) + s.qtd;
     const fator = gramasDe(s.alimento, s.qtd) / 100;
     for (const k of CHAVES) acumulado[k] += (s.alimento.n[k] || 0) * fator;
@@ -226,14 +271,15 @@ export function sugestoes(tot, metas, alimentos, prioridade = []) {
 }
 
 // ---------- água ----------
-// 35 ml por kg de peso. No treino: +500 ml, ou ~8 ml por minuto se for mais longo.
+// Referência prática: 35 ml por kg de peso (EFSA: 2 a 2,5 L por dia contando a água
+// dos alimentos). No treino: +500 ml, ou ~8 ml por minuto se for mais longo.
 export function metaAgua(perfil, tipo, treino = null) {
   const extra = tipo === 'treino' ? Math.max(500, (Number(treino?.minutos) || 0) * 8) : 0;
   return Math.round(perfil.peso * 35 + extra);
 }
 
 // ---------- cafeína ----------
-export const LIMITE_CAFEINA = 400; // mg/dia para adultos saudáveis (EFSA/FDA)
+export const LIMITE_CAFEINA = 400; // mg/dia para adultos saudáveis (EFSA 2015); na gravidez, 200
 
 // entradas: [{ mg, hora: 'HH:MM' | null }]; ateHora: hora a partir da qual atrapalha o sono.
 export function avaliarCafeina(entradas = [], ateHora = 15) {
@@ -242,10 +288,11 @@ export function avaliarCafeina(entradas = [], ateHora = 15) {
   return { total, acima: total > LIMITE_CAFEINA, tardias };
 }
 
-// ---------- energia estável ----------
-// Aviso quando muito da energia do dia vem de açúcar e falta fibra/proteína para
-// segurar a glicose. Heurística simples, não é medição de índice glicêmico.
-export function energiaInstavel(tot) {
+// ---------- açúcares do dia ----------
+// Informação (não alerta) quando 20% ou mais das calorias registradas vêm de
+// açúcares totais e há pouca fibra e proteína para o carboidrato do dia. É uma
+// conta do app: não mede glicose e não prevê energia, humor nem foco.
+export function muitoAcucar(tot) {
   if (!tot || tot.kcal < 150 || tot.carb <= 0) return false;
   const fracaoAcucar = ((tot.acucar || 0) * 4) / tot.kcal;
   const apoio = ((tot.fibra || 0) + (tot.prot || 0)) / tot.carb;

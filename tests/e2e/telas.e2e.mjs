@@ -1,5 +1,6 @@
-// Testes de tela: abrem o app num Chromium simulando um iPhone e usam como o João usa.
-// Rodam no CI (workflow "testes") e localmente com `npm run e2e` (precisa do Playwright).
+// Testes de tela: abrem o app simulando um iPhone e usam como o João usa.
+// Rodam no CI (workflow "testes") e localmente com `npm run e2e` (precisa do Playwright),
+// no Chromium e, com NAVEGADOR=webkit, no WebKit (o motor do Safari).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +8,9 @@ import { createRequire } from 'node:module';
 import { servir } from './servidor.mjs';
 
 // require (e não import) para achar o Playwright instalado globalmente ou em node_modules.
-const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const playwright = createRequire(import.meta.url)('playwright');
+const { devices } = playwright;
+const motor = playwright[process.env.NAVEGADOR || 'chromium'];
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url));
 const ABAS = ['hoje', 'analise', 'historico', 'alimentos', 'academia', 'perfil'];
@@ -16,7 +19,7 @@ let site;
 
 before(async () => {
   site = await servir(RAIZ);
-  navegador = await chromium.launch();
+  navegador = await motor.launch();
 });
 after(async () => {
   await navegador?.close();
@@ -235,6 +238,7 @@ for (const tema of ['light', 'dark']) {
     await p.click('[data-acao=plano-ref]:has-text("Crepioca")');
     assert.match(await p.locator('.plano-semana').innerText(), /Qui[\s\S]*Crepioca/);
     await p.click('[data-acao=pronto-comi][data-id=crepioca]');
+    await p.click('[data-acao=pronto-confirmar][data-id=crepioca]');
     await p.waitForSelector('.cardapio [role=status]');
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'tela mais larga que o celular');
     assert.deepEqual(await alvosPequenos(p), []);
@@ -331,6 +335,9 @@ for (const tema of ['light', 'dark']) {
     await cabeNoCelular(p, 'receita aberta');
     // Registrar 1 porção = 2 ovos no Hoje.
     await p.click('[data-acao=receita-comi]');
+    assert.match(await p.locator('.confirmar').innerText(), /Ovo cozido: 2[\s\S]*estimados/, 'mostra o que vai registrar');
+    await cabeNoCelular(p, 'confirmação do registro');
+    await p.click('[data-acao=receita-confirmar]');
     await p.waitForSelector('[role=status]');
     // Lista de compras: a receita inteira (2 porções = 4 ovos).
     await p.click('[data-acao=receita-comprar]');

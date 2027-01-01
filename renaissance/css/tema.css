@@ -1,0 +1,26 @@
+/* Renaissance Design System 0.2.0. Arquivo gerado: edite src/ e rode "npm run build". */
+@layer ren.tokens, ren.base, ren.components;
+@layer ren.tokens {
+  :root[data-ren-app='ambrosia'], [data-ren-app='ambrosia'] {
+    --ren-l-accent: #80671B;
+    --ren-l-accent-hover: #715902;
+    --ren-l-accent-active: #644E02;
+    --ren-l-on-accent: #FFFDF8;
+    --ren-l-accent-soft: #F2EEE2;
+    --ren-l-on-accent-soft: #80671B;
+    --ren-l-accent-line: #D3C9AB;
+    --ren-l-plate: #80671B;
+    --ren-l-on-plate: #FBF8F1;
+    --ren-l-plate-line: #E1C987;
+    --ren-d-accent: #E1C987;
+    --ren-d-accent-hover: #F2D997;
+    --ren-d-accent-active: #D1B977;
+    --ren-d-on-accent: #17181A;
+    --ren-d-accent-soft: #3A3932;
+    --ren-d-on-accent-soft: #E1C987;
+    --ren-d-accent-line: #69614A;
+    --ren-d-plate: #624D03;
+    --ren-d-on-plate: #FBF8F1;
+    --ren-d-plate-line: #E1C987;
+  }
+}

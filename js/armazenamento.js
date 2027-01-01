@@ -1,4 +1,6 @@
 // Estado salvo no próprio aparelho (localStorage). Nada vai para a internet.
+// O app hoje se chama Ambrosia, mas a chave continua a mesma desde a v1: mudá-la
+// faria o aparelho abrir sem os registros.
 const CHAVE = 'alimentacao:v1';
 
 export const PERFIL_PADRAO = {
@@ -23,8 +25,10 @@ export function estadoVazio() {
     modulos: {}, // { receitas: false } esconde o módulo; sem valor = ligado
     receitas: [], // [{ id, nome, tipo, tempo, porcoes, preparo, etiquetas, ingredientes: [{ nome, qtd, un, alimento? }] }]
     receitasFavoritas: {}, // { receitaId: true }
-    despensa: {}, // { produto: true } o que tem em casa
-    compras: null, // { itens: [...], historico: [{ id, data, itens }] }
+    despensa: {}, // { produto: true | 'nome digitado' } o que o João disse que tem em casa
+    compras: null, // { itens, historico: [{ id, data, itens }], habituais: [...], listas: [{ id, nome, itens }] }
+    preferidos: [], // nutrientes que aparecem primeiro nas sugestões
+    lembretePeso: true, // false = não mostrar a faixa de pesagem na tela Hoje
   };
 }
 
@@ -32,10 +36,23 @@ export function carregar(storage = globalThis.localStorage) {
   try {
     const bruto = storage?.getItem(CHAVE);
     if (!bruto) return estadoVazio();
-    return { ...estadoVazio(), ...JSON.parse(bruto) };
+    return completar(JSON.parse(bruto));
   } catch {
     return estadoVazio();
   }
+}
+
+// Preenche o que falta e troca só o que veio num formato que quebraria as telas
+// (ex.: null onde deveria haver uma lista). O que o app não conhece é mantido.
+function completar(dados) {
+  const r = { ...estadoVazio(), ...dados };
+  for (const [k, padrao] of Object.entries(estadoVazio())) {
+    if (padrao === null || typeof padrao !== 'object') continue;
+    const v = r[k];
+    if (v === null || typeof v !== 'object' || Array.isArray(v) !== Array.isArray(padrao)) r[k] = padrao;
+  }
+  r.perfil = { ...PERFIL_PADRAO, ...r.perfil };
+  return r;
 }
 
 export function salvar(estado, storage = globalThis.localStorage) {
@@ -48,11 +65,12 @@ export function salvar(estado, storage = globalThis.localStorage) {
 }
 
 export function importar(texto) {
-  const dados = JSON.parse(texto);
-  if (!dados || typeof dados !== 'object' || typeof dados.dias !== 'object') {
-    throw new Error('Arquivo de backup inválido.');
+  let dados;
+  try { dados = JSON.parse(texto); } catch { dados = null; }
+  if (!dados || typeof dados !== 'object' || !dados.dias || typeof dados.dias !== 'object' || Array.isArray(dados.dias)) {
+    throw new Error('Este arquivo não é um backup do Ambrosia (ou do antigo Alimentação).');
   }
-  return { ...estadoVazio(), ...dados };
+  return completar(dados);
 }
 
 // Datas sempre no fuso do aparelho.

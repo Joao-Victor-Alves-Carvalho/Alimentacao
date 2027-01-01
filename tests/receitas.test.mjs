@@ -30,7 +30,7 @@ test('receita própria: liga os ingredientes do cardápio e divide pelas porçõ
 
 test('receita com campos ruins fica válida', () => {
   const r = montarReceita({ id: 1, tipo: 'x', tempo: 'abc', porcoes: 0, ingredientes: 'x' }, alimentos);
-  assert.deepEqual(r, { id: '1', nome: 'Receita sem nome', tipo: 'outro', tempo: null, porcoes: 1, preparo: '', etiquetas: [], ingredientes: [] });
+  assert.deepEqual(r, { id: '1', nome: 'Receita sem nome', tipo: 'outro', tempo: null, porcoes: 1, rendimento: '', preparo: '', etiquetas: [], ingredientes: [] });
 });
 
 test('receitas prontas: tempo estimado e mesmos nutrientes do cardápio original', () => {

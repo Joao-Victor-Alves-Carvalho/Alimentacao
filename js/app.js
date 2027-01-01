@@ -2,11 +2,11 @@
 import { MACROS, FIBRA, VITAMINAS, MINERAIS, OUTROS, AMINOACIDOS, TODOS, CEREBRO, CAFEINA, CATEGORIAS } from './nutrientes.js';
 import {
   calcularMetas, somarDia, status, contarNaMeta, sugestoes, gramasDe, resumoDia,
-  metaAgua, avaliarCafeina, energiaInstavel, LIMITE_CAFEINA, TREINOS, INTENSIDADES,
-  OBJETIVOS, perfilDoDia,
+  metaAgua, avaliarCafeina, muitoAcucar, LIMITE_CAFEINA, TREINOS, INTENSIDADES,
+  OBJETIVOS, perfilDoDia, PISO_DEFICIT,
 } from './calculos.js';
 import {
-  CHECKIN, EXAMES, ultimoExame, exameBaixo, nutrientesPrioritarios, registrarPeso,
+  CHECKIN, EXAMES, resultadosDe, preferidos, NUTRIENTES_PREFERIVEIS, MAX_PREFERIDOS, registrarPeso,
   diasDesdeUltimoPeso, variacaoPeso, relatorioSemana,
 } from './bemestar.js';
 import { carregar, salvar, importar, chaveData, dataDeChave, somarDias, PERFIL_PADRAO } from './armazenamento.js';
@@ -17,7 +17,10 @@ import {
 } from './plano.js';
 import { TIPOS, CARDAPIOS, refeicaoDe, jaSalvo } from './cardapios.js';
 import { itemDeAlimento } from './compras.js';
-import { criarCozinha } from './cozinha-tela.js';
+import { criarCozinha, ESTIMATIVA } from './cozinha-tela.js';
+import { registroDeReceita, receitaPronta } from './receitas.js';
+import { VERSAO_APP } from './versao.js';
+import { integracaoLigada } from './integracao.js';
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const DIAS_LONGOS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -74,7 +77,7 @@ function mudarFase(v) {
   garantirDia(ui.dia).objetivo = v;
   persistir();
 }
-const prioridade = () => nutrientesPrioritarios(est.exames ?? []);
+const prioridade = () => preferidos(est.preferidos);
 
 // ---------- categorias ----------
 function categoriaDe(a) {
@@ -121,24 +124,33 @@ function rotuloDia(chave) {
   return `Há ${n} dias`;
 }
 
+// Ícones do Renaissance (renaissance/icons) onde existe um equivalente; os outros
+// seguem a mesma construção: grade de 24, traço de 1,5 e cantos retos.
 const ICONES = {
-  hoje: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
-  analise: 'M5 20V11M12 20V4M19 20v-7',
-  historico: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2',
-  alimentos: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
-  perfil: 'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
-  academia: 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',
-  esq: 'M15 6l-6 6 6 6',
-  dir: 'M9 6l6 6-6 6',
-  baixo: 'M6 9l6 6 6-6',
+  hoje: 'M4 6H20V20H4ZM4 10.5H20M8 3.5V8M16 3.5V8',
+  analise: 'M5 20V11M12 20V4M19 20V13',
+  historico: 'M4 12A8 8 0 1 0 20 12A8 8 0 1 0 4 12ZM12 7V12L15.5 14',
+  alimentos: 'M8 6H20M8 12H20M8 18H20M4 6H5M4 12H5M4 18H5',
+  perfil: 'M8 8A4 4 0 1 0 16 8A4 4 0 1 0 8 8ZM4 21C4 17 8 15 12 15S20 17 20 21',
+  academia: 'M6 7V17M18 7V17M3 10V14M21 10V14M6 12H18',
+  esq: 'M14.5 5L7.5 12L14.5 19',
+  dir: 'M9.5 5L16.5 12L9.5 19',
+  baixo: 'M5 9L12 16L19 9',
 };
-const icone = (d, t = 20) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const icone = (d, t = 20) => `<svg class="ren-icon" width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="${d}"/></svg>`;
+// Símbolo oficial (renaissance/marca/simbolo.svg), embutido para herdar a cor do tema.
+const SIMBOLO = '<path fill="none" stroke="currentColor" stroke-width="3" stroke-miterlimit="8" d="M13 26H51C51 38 43 45 32 45C21 45 13 38 13 26ZM32 45V56M21 56H43M14.5 34C7 34 5 26 9 20M49.5 34C57 34 59 26 55 20"/><circle fill="currentColor" cx="32" cy="14" r="4.5"/>';
+const simbolo = (classe) => `<svg class="${classe}" viewBox="0 0 64 64" aria-hidden="true">${SIMBOLO}</svg>`;
 
-const TXT_STATUS = { ok: 'na meta', perto: 'perto', baixo: 'baixo', acima: 'acima do limite' };
+const TXT_STATUS = { ok: 'na referência', perto: 'perto', baixo: 'abaixo', acima: 'acima do limite' };
 
 // ---------- pedaços de tela ----------
 function linhaNutriente(n, tot, metas) {
   const v = tot[n.k], m = metas[n.k];
+  if (n.semMeta) {
+    return `<div class="nutri"><div class="nutri-topo"><span class="nutri-nome">${n.nome}<span class="nutri-dica">${n.dica}</span></span>
+      <span class="nutri-valor">${fmt(v)} ${n.u}</span></div></div>`;
+  }
   const st = status(v, m, n.limite);
   const txt = n.limite && st === 'ok' ? 'dentro do limite' : TXT_STATUS[st];
   return `<div class="nutri">
@@ -151,16 +163,17 @@ function gruposAnalise(tot, metas) {
   const c = contarNaMeta(tot, metas);
   const vit = VITAMINAS.filter((n) => status(tot[n.k], metas[n.k]) === 'ok').length;
   const min = MINERAIS.filter((n) => !n.limite && status(tot[n.k], metas[n.k]) === 'ok').length;
-  const out = OUTROS.filter((n) => status(tot[n.k], metas[n.k]) === 'ok').length;
+  const comMeta = OUTROS.filter((n) => !n.semMeta);
+  const out = comMeta.filter((n) => status(tot[n.k], metas[n.k]) === 'ok').length;
   const grupo = (titulo, cont, lista) => `<section class="cartao">
       <div class="cartao-topo"><h2>${titulo}</h2><span class="suave">${cont}</span></div>
       ${lista.map((n) => linhaNutriente(n, tot, metas)).join('')}</section>`;
   return [
     grupo('Energia e macros', '', [...MACROS, FIBRA]),
-    grupo('Vitaminas', `${vit} de ${VITAMINAS.length} na meta`, VITAMINAS),
-    grupo('Minerais', `${min} de ${MINERAIS.length - 1} na meta`, MINERAIS),
-    grupo('Ômega-3 e desempenho', `${out} de ${OUTROS.length} na meta`, OUTROS),
-    grupo('Aminoácidos essenciais', `${c.aminos} de ${c.aminosTotal} na meta`, AMINOACIDOS),
+    grupo('Vitaminas', `${vit} de ${VITAMINAS.length} na referência`, VITAMINAS),
+    grupo('Minerais', `${min} de ${MINERAIS.length - 1} na referência`, MINERAIS),
+    grupo('Ômega-3 e outros', `${out} de ${comMeta.length} na referência`, OUTROS),
+    grupo('Aminoácidos essenciais', `${c.aminos} de ${c.aminosTotal} na referência`, AMINOACIDOS),
   ].join('');
 }
 
@@ -179,22 +192,23 @@ function cabecalhoDia() {
 // ---------- foco mental: cérebro, água, cafeína, energia ----------
 const NOMES_CURTOS = { epadha: 'Ômega-3 EPA+DHA', b9: 'Folato', vitD: 'Vitamina D', b12: 'Vitamina B12' };
 
-function avisoEnergia(tot) {
-  if (!energiaInstavel(tot)) return '';
-  return `<section class="faixa faixa-alerta"><strong>Energia instável</strong>
-    <span>Boa parte das calorias de hoje vem de açúcar (${fmt(tot.acucar)} g), com pouca fibra e proteína. Isso costuma dar pico e queda de energia e de foco. Junte proteína ou fibra: ovos, iogurte, whey, aveia, feijão, chia.</span></section>`;
+function avisoAcucar(tot) {
+  if (!muitoAcucar(tot)) return '';
+  return `<section class="faixa faixa-info"><strong>Açúcares do dia: ${fmt(tot.acucar)} g</strong>
+    <span>São ${Math.round((tot.acucar * 400) / tot.kcal)}% das calorias registradas até agora, contando os naturais de frutas e leite. Fibra e proteína ajudam na saciedade. É só informação: o app não mede glicose.</span></section>`;
 }
 
 function cartaoCerebro(tot, metas) {
   const itens = CEREBRO.map((k) => TODOS.find((n) => n.k === k));
   const ok = itens.filter((n) => status(tot[n.k], metas[n.k]) === 'ok').length;
   return `<button class="cartao cartao-cerebro" data-acao="aba" data-aba="analise">
-    <span class="cartao-topo"><strong>Cérebro</strong><span class="suave">${ok} de ${itens.length} na meta</span></span>
+    <span class="cartao-topo"><strong>Cérebro</strong><span class="suave">${ok} de ${itens.length} na referência</span></span>
     <span class="grade-cerebro">${itens.map((n) => {
       const st = status(tot[n.k], metas[n.k]);
       return `<span class="mini"><span>${NOMES_CURTOS[n.k] ?? n.nome} <span class="st st-${st}">${pct(tot[n.k], metas[n.k])}%</span></span>
         <span class="barra barra-fina"><span class="b-${st}" style="width:${pct(tot[n.k], metas[n.k])}%"></span></span></span>`;
     }).join('')}</span>
+    <span class="suave">Nutrientes que participam do funcionamento normal do sistema nervoso. Passar da referência não melhora o foco.</span>
   </button>`;
 }
 
@@ -223,8 +237,8 @@ function cartaoCafeina(dia) {
     <div class="barra"><span class="b-${total ? st : 'vazio'}" style="width:${pct(total, LIMITE_CAFEINA)}%"></span></div>
     ${entradas.length ? `<div class="pills">${entradas.map((e, i) => `<button class="pill pill-remover" data-acao="cafeina-remover" data-i="${i}" aria-label="Remover ${nomeDe(e.id)}">
       ${nomeDe(e.id)}${e.hora ? ' · ' + e.hora : ''} ×</button>`).join('')}</div>` : ''}
-    ${tardias.length ? `<p class="st-baixo">Cafeína depois das ${ate}h (${tardias.map((e) => e.hora).join(', ')}) pode atrapalhar o sono: metade dela ainda está no corpo cerca de 5 horas depois.</p>` : ''}
-    ${acima ? '<p class="st-acima">Passou de 400 mg, o limite seguro diário para adultos.</p>' : ''}
+    ${tardias.length ? `<p class="st-baixo">Cafeína depois das ${ate}h (${tardias.map((e) => e.hora).join(', ')}) pode atrapalhar o sono de algumas pessoas: em média, metade dela ainda está no corpo cerca de 5 horas depois.</p>` : ''}
+    ${acima ? '<p class="st-acima">Passou de 400 mg, a referência diária da EFSA para adultos saudáveis (na gravidez, 200 mg).</p>' : ''}
     <div class="pills">${CAFEINA.map((c) => `<button class="pill" data-acao="cafeina" data-id="${c.id}">+ ${c.nome} <span class="suave">${c.mg} mg</span></button>`).join('')}</div>
   </section>`;
 }
@@ -266,11 +280,22 @@ function campoPeso() {
 }
 
 function faixaPeso() {
-  if (ui.dia !== ui.hoje) return '';
+  if (ui.dia !== ui.hoje || est.lembretePeso === false) return '';
   const n = diasDesdeUltimoPeso(est.pesos ?? [], ui.hoje);
   if (n < 7) return '';
-  return `<section class="faixa faixa-info"><strong>${Number.isFinite(n) ? `Pesagem da semana (a última foi há ${n} dias)` : 'Registre seu peso'}</strong>
-    <span>Com o peso atualizado, as metas se ajustam sozinhas.</span>${campoPeso()}</section>`;
+  return `<section class="faixa faixa-info"><strong>${Number.isFinite(n) ? `Pesagem da semana (a última foi há ${n} dias)` : 'Registrar o peso, se quiser'}</strong>
+    <span>As estimativas usam o peso mais recente.</span>${campoPeso()}
+    <button class="btn btn-link" data-acao="lembrete-peso">Não lembrar mais</button></section>`;
+}
+
+// O que entrou no dia a partir de receitas: avisa que é estimativa e deixa desfazer.
+function cartaoReceitasDoDia(dia) {
+  const rs = dia.receitas ?? [];
+  if (!rs.length) return '';
+  return `<section class="cartao"><div class="cartao-topo"><h2>Receitas registradas</h2><span class="estimado">valores estimados</span></div>
+    ${rs.map((r) => `<div class="registrada"><span class="item-txt"><strong>${esc(r.nome)}</strong><span class="suave">${fmt(r.porcoes)} ${r.porcoes > 1 ? 'porções' : 'porção'} · ≈ ${fmt(r.kcal)} kcal</span></span>
+      <button class="btn btn-link" data-acao="receita-desfazer" data-id="${esc(r.id)}" aria-label="Desfazer o registro de ${esc(r.nome)}">Desfazer</button></div>`).join('')}
+    <span class="suave">Já estão somadas no dia. ${ESTIMATIVA}</span></section>`;
 }
 
 // Botão "+ Plano de hoje": marca de uma vez as refeições planejadas para o dia da semana.
@@ -310,16 +335,16 @@ function blocoRefeicoes(dia) {
 function textoAjuste(a, r) {
   const pctTxt = (v) => `${Math.round(v * 100)}%`;
   switch (a.tipo) {
-    case 'sono': return `Você dormiu em média ${fmt(a.valor)} h. Sono abaixo de 7 h pesa mais no foco do que qualquer alimento: tente deitar 30 min mais cedo.`;
-    case 'proteina': return `A proteína ficou em ${pctTxt(a.valor)} da meta, na média. Coloque uma fonte de proteína em cada refeição (ovos, frango, whey, iogurte).`;
-    case 'agua': return `A água ficou em ${pctTxt(a.valor)} da meta. Deixe uma garrafa de 500 ml por perto e encha de 5 a 6 vezes ao dia.`;
-    case 'cafeina': return `Teve cafeína depois das ${a.ate}h em ${a.valor} dias. Tente tomar o último café antes das ${a.ate}h para dormir melhor.`;
-    case 'energia': return `Em ${a.valor} dias a energia ficou instável (muito açúcar, pouca fibra e proteína). Junte proteína ou fibra quando comer doce.`;
+    case 'sono': return `Sono: média de ${fmt(a.valor)} h nos dias anotados. A maioria dos adultos precisa de 7 h ou mais (AASM).`;
+    case 'proteina': return `Proteína: média de ${pctTxt(a.valor)} da referência. Se quiser subir, uma fonte em cada refeição ajuda (ovos, frango, iogurte, feijão).`;
+    case 'agua': return `Água: média de ${pctTxt(a.valor)} da referência, que dá cerca de ${Math.round(a.meta / 500)} garrafas de 500 ml por dia. A sede e a água dos alimentos também contam.`;
+    case 'cafeina': return `Cafeína depois das ${a.ate}h em ${a.valor} dias. Se o sono andar ruim, experimente tomar o último café mais cedo.`;
+    case 'acucar': return `Em ${a.valor} dias, boa parte das calorias registradas veio de açúcares. Fibra e proteína junto ajudam na saciedade.`;
     default: {
       const c = a.cronico;
-      const base = `${c.nome} ficou abaixo da meta em ${c.dias} de ${r.diasRegistrados} dias${c.exame ? ', e seu exame também deu baixo' : ''}.`;
-      if (!a.sugestao) return `${base} Nenhum alimento do cardápio cobre bem: peça à Claude para cadastrar ${a.ideia}.`;
-      return `${base} Inclua ${qtdTxt(a.sugestao.alimento, a.sugestao.qtd)} por dia${a.sugestao.parcial ? ` (ajuda, mas não fecha; considere ${a.ideia})` : ''}.`;
+      const base = `${c.nome}: abaixo da referência em ${c.dias} de ${r.diasRegistrados} dias registrados.`;
+      if (!a.sugestao) return `${base} Seu cardápio não tem boa fonte; exemplos: ${a.ideia}.`;
+      return `${base} Uma opção: ${qtdTxt(a.sugestao.alimento, a.sugestao.qtd)}${a.sugestao.parcial ? ` (cobre parte; outras fontes: ${a.ideia})` : ''}.`;
     }
   }
 }
@@ -327,10 +352,10 @@ function textoAjuste(a, r) {
 function cartaoRelatorio() {
   const r = relatorioSemana({
     dias: est.dias, catalogo: catalogo(), perfil: est.perfil, alimentos: ativos(),
-    exames: est.exames ?? [], pesos: est.pesos ?? [], hoje: ui.hoje,
+    prioridade: prioridade(), pesos: est.pesos ?? [], hoje: ui.hoje,
   });
   if (!r.diasRegistrados && !r.diasCheckin) {
-    return `<section class="cartao"><h2>Relatório da semana</h2><p class="suave">Registre alguns dias para ver aqui o resumo dos últimos 7 dias.</p></section>`;
+    return `<section class="cartao"><h2>Relatório da semana</h2><p class="suave">Quando houver dias registrados, o resumo dos últimos 7 dias aparece aqui.</p></section>`;
   }
   const p = (v) => (v === null ? '—' : `${Math.round(v * 100)}%`);
   const n = (v) => (v === null ? '—' : fmt(v));
@@ -344,11 +369,12 @@ function cartaoRelatorio() {
       ${stat('Sono', ck.sono === null ? '—' : `${n(ck.sono)} h`)}${stat('Energia', n(ck.energia))}${stat('Foco', n(ck.foco))}
       ${stat('Humor', n(ck.humor))}${stat('Treinos', `${r.treinos}${r.minutosTreino ? ` · ${r.minutosTreino} min` : ''}`)}${stat('Peso (7 dias)', peso)}
     </div>
-    ${r.cronicos.length ? `<div><strong>Abaixo da meta na maior parte da semana</strong>
-      <div class="pills pills-info">${r.cronicos.slice(0, 8).map((c) => `<span class="tag ${c.exame || c.cerebro ? 'tag-cerebro' : ''}">${c.nome} · ${c.dias}/${r.diasRegistrados}</span>`).join('')}</div></div>` : ''}
-    ${r.ajustes.length ? `<div class="ajustes"><strong>Ajustes para a próxima semana</strong>
-      <ol>${r.ajustes.map((a) => `<li>${esc(textoAjuste(a, r))}</li>`).join('')}</ol></div>`
-      : '<p class="st-ok">Semana sem ajustes importantes. Continue assim.</p>'}
+    ${r.cronicos.length ? `<div><strong>Abaixo da referência na maior parte dos dias registrados</strong>
+      <div class="pills pills-info">${r.cronicos.slice(0, 8).map((c) => `<span class="tag ${c.preferido || c.cerebro ? 'tag-cerebro' : ''}">${c.nome} · ${c.dias}/${r.diasRegistrados}</span>`).join('')}</div></div>` : ''}
+    ${r.ajustes.length ? `<div class="ajustes"><strong>Ideias para a próxima semana, se quiser</strong>
+      <ol>${r.ajustes.map((a) => `<li>${esc(textoAjuste(a, r))}</li>`).join('')}</ol>
+      <p class="suave">Contas sobre o que foi registrado, não avaliação de saúde. Dia sem registro completo puxa a média para baixo.</p></div>`
+      : '<p class="st-ok">Nada a comentar nesta semana.</p>'}
   </section>`;
 }
 
@@ -379,7 +405,7 @@ function cartaoPeso() {
     ${pesos.length >= 2 ? `<div class="stats stats-2">
       <div class="stat"><span class="stat-val">${sinal(v7)}</span><span class="suave">em 7 dias</span></div>
       <div class="stat"><span class="stat-val">${sinal(v30)}</span><span class="suave">em 30 dias</span></div></div>` : ''}
-    <span class="suave">Pese-se uma vez por semana, de manhã, em jejum. As metas usam o peso mais recente.</span>
+    <span class="suave">Para comparar, ajuda pesar sempre no mesmo horário. As estimativas usam o peso mais recente; variações de 1 a 2 kg de um dia para outro costumam ser água.</span>
     ${campoPeso()}
   </section>`;
 }
@@ -387,28 +413,35 @@ function cartaoPeso() {
 function cartaoExames() {
   const ex = est.exames ?? [];
   const hoje = ui.hoje;
+  const data = (d) => d.split('-').reverse().join('/');
   const linhas = EXAMES.map((d) => {
-    const u = ultimoExame(ex, d.k);
-    const st = u ? (exameBaixo(u) ? 'baixo' : 'ok') : null;
-    return `<div class="exame-linha">
-      <div class="item-txt"><strong>${d.nome}</strong><span class="suave">Referência: ${d.ref} ${d.u}</span></div>
-      <div class="exame-valor">${u ? `<span>${fmt(u.valor)} ${d.u} <span class="st st-${st}">${st === 'baixo' ? 'baixo' : 'ok'}</span></span>
-        <span class="suave">${u.data.split('-').reverse().join('/')}</span>
-        <button class="btn btn-texto-perigo btn-mini" data-acao="exame-apagar" data-k="${d.k}" data-data="${u.data}" aria-label="Apagar este resultado de ${d.nome}">apagar</button>`
-        : '<span class="suave">—</span>'}</div></div>`;
+    const rs = resultadosDe(ex, d.k);
+    if (!rs.length) return '';
+    return `<div class="exame-linha"><strong>${d.nome}</strong><div class="exame-valor">${rs.map((u) => `<span>${fmt(u.valor)} ${d.u} <span class="suave">${data(u.data)}</span>
+        <button class="btn btn-texto-perigo btn-mini" data-acao="exame-apagar" data-k="${d.k}" data-data="${u.data}" aria-label="Apagar o resultado de ${d.nome} de ${data(u.data)}">apagar</button></span>`).join('')}</div></div>`;
   }).join('');
   return `<section class="cartao">
     <h2>Exames de sangue</h2>
-    <p class="suave">Exame abaixo da referência vira prioridade nas sugestões de alimentos. As referências variam por laboratório; confirme com seu médico.</p>
-    ${linhas}
+    <p class="suave">Um caderno para os seus números. O app não diz se estão altos ou baixos e não muda as sugestões por causa deles: a leitura é do laboratório e do seu médico.</p>
+    ${linhas || '<p class="suave">Nenhum resultado anotado.</p>'}
     <form class="form" id="form-exame">
       <div class="grade-2">
-        <label class="campo"><span>Exame</span><select name="k">${EXAMES.map((d) => `<option value="${d.k}">${d.nome}</option>`).join('')}</select></label>
+        <label class="campo"><span>Exame</span><select name="k">${EXAMES.map((d) => `<option value="${d.k}">${d.nome} (${d.u})</option>`).join('')}</select></label>
         <label class="campo"><span>Resultado</span><input type="text" inputmode="decimal" name="valor" required placeholder="Ex.: 28"></label>
       </div>
       <label class="campo"><span>Data do exame</span><input type="date" name="data" value="${hoje}" max="${hoje}" required></label>
       <button type="submit" class="btn btn-primario">Salvar resultado</button>
     </form>
+  </section>`;
+}
+
+function cartaoPreferidos() {
+  const atuais = prioridade();
+  return `<section class="cartao">
+    <div class="cartao-topo"><h2>Ver primeiro na Análise</h2><span class="suave">${atuais.length ? `${atuais.length} de ${MAX_PREFERIDOS}` : 'opcional'}</span></div>
+    <p class="suave">Escolha até ${MAX_PREFERIDOS} nutrientes para aparecerem antes nas sugestões, por gosto seu ou porque seu médico ou nutricionista pediu.</p>
+    <details ${ui.prefAberto ? 'open' : ''}><summary data-acao="pref-abrir">${atuais.length ? esc(NUTRIENTES_PREFERIVEIS.filter((n) => atuais.includes(n.k)).map((n) => n.nome).join(', ')) : 'Escolher nutrientes'}</summary>
+      <div class="pills">${NUTRIENTES_PREFERIVEIS.map((n) => `<button class="pill" data-acao="preferido" data-k="${n.k}" aria-pressed="${atuais.includes(n.k)}" ${!atuais.includes(n.k) && atuais.length >= MAX_PREFERIDOS ? 'disabled' : ''}>${n.nome}</button>`).join('')}</div></details>
   </section>`;
 }
 
@@ -467,6 +500,13 @@ function registroAlimentos(dia) {
   return grupos || '<p class="vazio">Sua lista rápida está vazia. Coloque alimentos nela pela aba Alimentos.</p>';
 }
 
+// Quando o déficit foi suavizado (ver PISO_DEFICIT em calculos.js), diz por quê.
+function notaProtecao(metas) {
+  if (metas.protegido === 'imc') return ' Com o peso e a altura informados, o app não aplica déficit; se a ideia é emagrecer, converse com um profissional.';
+  if (metas.protegido === 'piso') return ` O app não propõe menos de ${fmt(Math.min(metas.kcal, PISO_DEFICIT[est.perfil.sexo] ?? PISO_DEFICIT.M))} kcal por dia.`;
+  return '';
+}
+
 function telaHoje() {
   const dia = diaDe(ui.dia);
   const metas = metasDo(dia);
@@ -475,8 +515,9 @@ function telaHoje() {
   const sodio = status(tot.na, metas.na, true) === 'ok' ? 'dentro do limite' : 'acima do limite';
   const resto = metas.kcal - tot.kcal;
   return `<div class="tela">
+    <div class="marca-linha">${simbolo('ren-symbol')}<span>Ambrosia</span></div>
     ${cabecalhoDia()}
-    ${!est.perfilDefinido ? `<section class="faixa faixa-info"><span>As metas usam dados de exemplo. Coloque seu peso, altura e idade no Perfil.</span>
+    ${!est.perfilDefinido ? `<section class="faixa faixa-info"><span>As estimativas usam dados de exemplo. Para ficarem suas, coloque peso, altura e idade no Perfil.</span>
       <button class="btn btn-contorno" data-acao="aba" data-aba="perfil">Abrir perfil</button></section>` : ''}
     ${faixaPeso()}
     <div class="seg" role="group" aria-label="Tipo de dia">
@@ -486,26 +527,26 @@ function telaHoje() {
     <div class="seg seg-3" role="group" aria-label="Fase da dieta">
       ${Object.entries(OBJETIVOS).map(([k, o]) => `<button data-acao="fase" data-v="${k}" aria-pressed="${faseDo(dia) === k}">${o.nome}</button>`).join('')}
     </div>
-    <p class="suave fase-resumo">${OBJETIVOS[faseDo(dia)].resumo} Proteína: ${fmt(metas.prot)} g hoje.</p>
+    <p class="suave fase-resumo">${OBJETIVOS[faseDo(dia)].resumo} Proteína: ${fmt(metas.prot)} g hoje.${notaProtecao(metas)}</p>
     ${cartaoTreino(dia, metas)}
     <section class="cartao">
       <div class="kcal-topo"><div><span class="suave">Calorias</span>
         <div class="kcal-num">${fmt(tot.kcal)} <span>/ ${fmt(metas.kcal)} kcal</span></div></div>
-        <span class="kcal-resto">${resto >= 0 ? 'faltam ' + fmt(resto) : fmt(-resto) + ' acima'}</span></div>
+        <span class="kcal-resto">${resto >= 0 ? 'restam ' + fmt(resto) : fmt(-resto) + ' acima da estimativa'}</span></div>
       <div class="barra barra-grossa"><span class="b-${status(tot.kcal, metas.kcal)}" style="width:${pct(tot.kcal, metas.kcal)}%"></span></div>
       ${MACROS.slice(1).map((n) => `<div class="nutri"><div class="nutri-topo"><span class="nutri-nome">${n.nome}</span>
         <span class="nutri-valor">${fmt(tot[n.k])} / ${fmt(metas[n.k])} g</span></div>
         <div class="barra"><span class="b-${status(tot[n.k], metas[n.k])}" style="width:${pct(tot[n.k], metas[n.k])}%"></span></div></div>`).join('')}
     </section>
-    ${avisoEnergia(tot)}
+    ${avisoAcucar(tot)}
     ${cartaoCerebro(tot, metas)}
     ${cartaoAgua(dia)}
     ${cartaoCafeina(dia)}
     ${cartaoCheckin(dia)}
     <button class="cartao cartao-link" data-acao="aba" data-aba="analise">
       <span class="cartao-link-txt"><strong>Micronutrientes e aminoácidos</strong>
-        <span class="suave">Vitaminas, minerais, ômega-3 e outros: ${c.micros} de ${c.microsTotal} na meta · sódio ${sodio}</span>
-        <span class="suave">Aminoácidos essenciais: ${c.aminos} de ${c.aminosTotal} na meta</span></span>
+        <span class="suave">Vitaminas, minerais, ômega-3 e outros: ${c.micros} de ${c.microsTotal} na referência · sódio ${sodio}</span>
+        <span class="suave">Aminoácidos essenciais: ${c.aminos} de ${c.aminosTotal} na referência</span></span>
       <span class="acento">Ver tudo ${icone(ICONES.dir, 18)}</span>
     </button>
     <div class="titulo-secao"><h2>O que comi</h2></div>
@@ -513,6 +554,7 @@ function telaHoje() {
       <input type="search" id="busca-alimento" placeholder="Digite o nome" value="${esc(ui.buscaAlimento)}">
     </label>
     ${ui.dia === ui.hoje ? '<button class="btn btn-contorno btn-largo" data-acao="copiar-ontem">Copiar de ontem</button>' : ''}
+    ${cartaoReceitasDoDia(dia)}
     ${blocoRefeicoes(dia)}
     <div class="pilha" id="registro-alimentos">${registroAlimentos(dia)}</div>
     <button class="btn btn-contorno btn-largo" data-acao="alternar-analise" aria-expanded="${ui.analiseAberta}">
@@ -528,8 +570,7 @@ function telaAnalise() {
   const tot = somarDia(dia, catalogo());
   const prio = prioridade();
   const { lista, plano } = sugestoes(tot, metas, ativos(), prio);
-  const nomesPrio = TODOS.filter((n) => prio.includes(n.k)).map((n) => n.nome);
-  const baixos = lista.filter(({ alvo }) => status(tot[alvo.k], metas[alvo.k]) === 'baixo').map(({ alvo }) => alvo.nome);
+  const temRegistro = tot.kcal > 0;
   const cat = catalogo();
 
   const qtdPlano = { ...(dia.itens ?? {}) };
@@ -547,35 +588,34 @@ function telaAnalise() {
   }).join('');
 
   const sugHtml = lista.map(({ alvo, sugestao: s }) => `<div class="sug">
-      <div class="sug-topo"><strong>${alvo.nome}${alvo.exame ? ' <span class="tag tag-exame">exame</span>' : ''}${alvo.cerebro ? ' <span class="tag tag-cerebro">cérebro</span>' : ''}</strong><span class="st-baixo">faltam ${fmt(alvo.falta)} ${alvo.u}</span></div>
-      ${s ? `<span>Coma ${esc(qtdTxt(s.alimento, s.qtd))}</span>
-        <span class="suave">dá ${fmt(s.fornece)} ${alvo.u}${s.parcial ? ', cobre só uma parte' : ' e fecha a meta'}</span>
-        ${s.parcial ? `<span class="suave">Para cobrir melhor, peça à Claude para cadastrar: ${alvo.ideia}.</span>` : ''}`
-      : `<span class="suave">Nenhum alimento do seu cardápio é boa fonte. Peça à Claude para cadastrar: ${alvo.ideia}.</span>`}
+      <div class="sug-topo"><strong>${alvo.nome}${alvo.preferido ? ' <span class="tag tag-preferido">escolhido</span>' : ''}${alvo.cerebro ? ' <span class="tag tag-cerebro">cérebro</span>' : ''}</strong><span class="st-baixo">${fmt(alvo.falta)} ${alvo.u} até a referência</span></div>
+      ${s ? `<span>Uma opção: ${esc(qtdTxt(s.alimento, s.qtd))}</span>
+        <span class="suave">dá ${fmt(s.fornece)} ${alvo.u}${s.parcial ? ', cobre só uma parte' : ' e chega à referência'}</span>
+        ${s.parcial ? `<span class="suave">Outras fontes, que dá para cadastrar: ${alvo.ideia}.</span>` : ''}`
+      : `<span class="suave">Nenhum alimento do seu cardápio é boa fonte. Exemplos que dá para cadastrar: ${alvo.ideia}.</span>`}
     </div>`).join('');
 
   return `<div class="tela">
     <div><p class="rotulo">Análise · ${ui.dia === ui.hoje ? 'hoje' : dataCurta(ui.dia)} · ${dia.tipo === 'treino' ? 'dia de treino' : 'dia comum'} · ${OBJETIVOS[faseDo(dia)].nome.toLowerCase()}</p>
-      <h1>O que falta</h1></div>
+      <h1>Como está o dia</h1></div>
     <div class="legenda">
-      <span><i class="b-ok"></i>Na meta (90%+)</span><span><i class="b-perto"></i>Perto (50–89%)</span>
-      <span><i class="b-baixo"></i>Baixo</span><span><i class="b-acima"></i>Acima do limite</span></div>
-    ${avisoEnergia(tot)}
-    ${nomesPrio.length ? `<section class="faixa faixa-info"><strong>Seus exames mostram baixo</strong><span>${nomesPrio.join(', ')}. Esses vêm primeiro nas sugestões.</span></section>` : ''}
-    ${baixos.length ? `<section class="faixa faixa-alerta"><strong>Ainda baixo</strong><span>${baixos.join(', ')}</span></section>` : ''}
-    ${!lista.length ? `<section class="faixa faixa-ok"><strong>Todos os micronutrientes, ômega-3 e aminoácidos estão na meta.</strong></section>` : `
+      <span><i class="b-ok"></i>Na referência (90%+)</span><span><i class="b-perto"></i>Perto (50–89%)</span>
+      <span><i class="b-baixo"></i>Abaixo</span><span><i class="b-acima"></i>Acima do limite</span></div>
+    ${avisoAcucar(tot)}
+    ${!temRegistro ? '<section class="faixa faixa-info"><span>Nada registrado neste dia, então tudo aparece abaixo. Isso não diz nada sobre a sua alimentação.</span></section>' : ''}
+    ${!lista.length ? `<section class="faixa faixa-ok"><strong>Todos os micronutrientes, ômega-3 e aminoácidos estão na referência.</strong></section>` : `
     <section class="cartao">
-      <div><h2>Como fechar as metas</h2><span class="suave">Sugestões usando só os alimentos do seu cardápio</span></div>
+      <div><h2>Ideias, se quiser completar</h2><span class="suave">Só com comida do seu cardápio. Suplementos não entram em sugestões: use se um profissional indicar. Ninguém precisa atingir tudo todo dia; o que conta é a média de vários dias.</span></div>
       ${planoHtml ? `<div class="plano">
-        <span class="plano-titulo">Plano para o resto do dia</span>${planoHtml}
-        <span>+${fmt(kcalPlano)} kcal · restam ${fmt(restam)} kcal na sua meta</span>
-        <strong>Com o plano: ${c2.micros} de ${c2.microsTotal} micronutrientes e ${c2.aminos} de ${c2.aminosTotal} aminoácidos na meta.</strong>
-        ${kcalPlano > restam ? '<span class="st-baixo">Atenção: o plano passa da sua meta de calorias. Escolha as sugestões mais importantes.</span>' : ''}
+        <span class="plano-titulo">Uma combinação possível</span>${planoHtml}
+        <span>+${fmt(kcalPlano)} kcal · restam ${fmt(restam)} kcal na estimativa do dia</span>
+        <strong>Com ela: ${c2.micros} de ${c2.microsTotal} micronutrientes e ${c2.aminos} de ${c2.aminosTotal} aminoácidos na referência.</strong>
+        ${kcalPlano > restam ? '<span class="st-baixo">Passa da estimativa de calorias do dia; escolha só o que fizer sentido.</span>' : ''}
       </div>` : ''}
       ${sugHtml}
     </section>`}
     ${gruposAnalise(tot, metas)}
-    <p class="rodape">Vitaminas e minerais: ingestão diária recomendada (IOM) para seu sexo e idade. Fibra: 14 g por 1.000 kcal. Sódio: limite da OMS. Ômega-3 EPA + DHA: 0,5 g (ISSFAL/AHA). Creatina: 3 g, referência para quem treina, não é nutriente essencial. Aminoácidos: referência da OMS por kg de peso.</p>
+    <p class="rodape">Vitaminas e minerais: ingestão diária recomendada (IOM) para seu sexo e idade. Fibra: 14 g por 1.000 kcal. Sódio: limite da OMS. Ômega-3 EPA + DHA: 0,5 g (ISSFAL/AHA). Aminoácidos: referência da OMS por kg de peso. São referências de ingestão para adultos saudáveis: ficar abaixo num dia não indica deficiência. Não valem para gravidez, menores de 19 anos ou condições de saúde.</p>
   </div>`;
 }
 
@@ -624,7 +664,7 @@ function telaHistorico() {
     ${cartaoRelatorio()}
     ${cartaoPeso()}
     <section class="cartao">
-      <div class="cartao-topo"><h2>Proteína, % da meta</h2><span class="suave">média ${media}</span></div>
+      <div class="cartao-topo"><h2>Proteína, % da referência</h2><span class="suave">média ${media}</span></div>
       <div class="grafico">
         <div class="grafico-linha"><span>100%</span></div>
         ${semana.map((s) => `<div class="coluna" style="height:${s.r ? Math.round(Math.min(s.r.prot, 1.25) * 100) : 0}px"><span class="b-${s.r ? status(s.r.prot, 1) : 'vazio'}"></span></div>`).join('')}
@@ -713,7 +753,7 @@ function telaAlimentos() {
     ${seletor}
     <section class="faixa faixa-info">
       <strong>Para cadastrar um alimento novo</strong>
-      <span>O jeito principal: peça à Claude, por exemplo “cadastra batata-doce assada”. Ela preenche macros, micronutrientes e os 9 aminoácidos essenciais, que não vêm no rótulo, e o alimento aparece aqui na próxima atualização do app.</span>
+      <span>O jeito mais completo: peça à Claude, por exemplo “cadastra batata-doce assada”. O pedido vira uma atualização do app, que preenche macros, micronutrientes e os 9 aminoácidos essenciais, que não vêm no rótulo, e o alimento aparece aqui na próxima atualização do app.</span>
       ${ui.form ? '' : '<button class="btn btn-contorno" data-acao="form-abrir">+ Cadastrar manualmente</button>'}
     </section>
     ${ui.form ? formulario() : ''}
@@ -810,15 +850,17 @@ function blocoCardapios() {
         <div class="acoes acoes-espaco">
           ${salvo ? `<button class="btn btn-texto-perigo" data-acao="pronto-tirar" data-id="${esc(c.id)}">Tirar das refeições</button>`
             : `<button class="btn btn-contorno" data-acao="pronto-salvar" data-id="${esc(c.id)}">Salvar nas refeições</button>`}
-          <button class="btn btn-primario" data-acao="pronto-comi" data-id="${esc(c.id)}">Comi hoje</button></div>
-        ${ui.prontoComi === c.id ? '<span class="st-ok" role="status">Marcado no Hoje.</span>' : ''}
+          ${ui.prontoConfirmar === c.id ? '' : `<button class="btn btn-primario" data-acao="pronto-comi" data-id="${esc(c.id)}">Comi hoje</button>`}</div>
+        ${ui.prontoConfirmar === c.id ? `<div class="confirmar"><strong>Somar esta porção ao dia de hoje?</strong><span>≈ ${fmt(n.kcal)} kcal</span><span class="estimado">${ESTIMATIVA}</span>
+          <div class="acoes"><button class="btn btn-contorno" data-acao="pronto-nao">Cancelar</button><button class="btn btn-primario" data-acao="pronto-confirmar" data-id="${esc(c.id)}">Confirmar registro</button></div></div>` : ''}
+        ${ui.prontoComi === c.id ? '<span class="st-ok" role="status">Registrado no Hoje (valores estimados).</span>' : ''}
       </div>`;
     }).join('');
     return cards ? `<h3 class="cardapio-tipo">${t.nome}</h3>${cards}` : '';
   }).join('');
   return `<section class="categoria">
     ${cabecalhoCategoria(chave, 'Cardápios prontos', `${CARDAPIOS.length} receitas`)}
-    ${fechada(chave) ? '' : `<span class="suave">Receitas montadas com os alimentos do app. “Salvar nas refeições” coloca a receita no Hoje e aqui no plano; “Comi hoje” já marca os itens no dia.</span>${grupos}`}
+    ${fechada(chave) ? '' : `<span class="suave">Receitas montadas com os alimentos do app. “Salvar nas refeições” coloca a receita no Hoje e aqui no plano; “Comi hoje” soma os itens no dia, depois de você confirmar. Valores estimados.</span>${grupos}`}
   </section>`;
 }
 
@@ -846,20 +888,23 @@ function telaPerfil() {
       ${escolha('Evitar cafeína a partir das', 'cafeinaAte', [13, 14, 15, 16, 17].map((h) => [h, `${h}h`]))}
     </section>
     <section class="cartao">
-      <div class="cartao-topo"><h2>Metas · ${OBJETIVOS[P.objetivo ?? 'manter'].nome}</h2><span class="suave">gasto basal ${fmt(mT.tmb)} kcal</span></div>
+      <div class="cartao-topo"><h2>Estimativas · ${OBJETIVOS[P.objetivo ?? 'manter'].nome}</h2><span class="suave">gasto basal ${fmt(mT.tmb)} kcal</span></div>
       <div class="grade-2">${meta('Dia de treino', mT)}${meta('Dia comum', mC)}</div>
-      <p class="suave">Gasto basal pela fórmula de Mifflin-St Jeor. No dia de treino, se você informar modalidade, duração e intensidade, a meta soma o gasto estimado do exercício; sem detalhes, usa o acréscimo padrão mostrado aqui.</p>
+      <p class="suave">Gasto basal pela fórmula de Mifflin-St Jeor. No dia de treino, se você informar modalidade, duração e intensidade, a meta soma o gasto estimado do exercício; sem detalhes, usa o acréscimo padrão mostrado aqui. São pontos de partida para adultos saudáveis, com erro de 10% ou mais para cada pessoa.${notaProtecao(mC)}</p>
       <table class="tabela tabela-fases">
         <tr><td></td><td>Calorias</td><td>Proteína (treino / comum)</td><td>Gordura</td></tr>
         ${Object.entries(OBJETIVOS).map(([k, o]) => `<tr${k === (P.objetivo ?? 'manter') ? ' class="fase-atual"' : ''}><td>${o.nome}</td><td>${o.kcal === 1 ? 'manutenção' : `${o.kcal > 1 ? '+' : '−'}${Math.round(Math.abs(o.kcal - 1) * 100)}%`}</td><td>${fmt(o.protTreino)} / ${fmt(o.protComum)} g/kg</td><td>${fmt(o.gord)} g/kg</td></tr>`).join('')}
       </table>
       <p class="suave">O carboidrato fica com o restante das calorias. Troque a fase na tela Hoje ou aqui; cada dia guarda a fase em que foi registrado.</p>
     </section>
+    ${cartaoPreferidos()}
     ${cartaoExames()}
     <section class="cartao">
-      <h2>Módulos opcionais</h2>
+      <h2>Partes opcionais</h2>
       ${[['receitas', 'Receitas', 'Biblioteca de receitas na aba Alimentos'], ['compras', 'Lista de compras', 'Lista do mercado na aba Alimentos']].map(([k, n, d]) => `<div class="perfil-linha"><span class="item-txt"><span>${n}</span><span class="suave">${d}</span></span>
         <button class="interruptor" role="switch" aria-checked="${cozinha.ligado(k)}" data-acao="modulo" data-k="${k}" aria-label="${n}"><span></span></button></div>`).join('')}
+      <div class="perfil-linha"><span class="item-txt"><span>Lembrete de pesagem</span><span class="suave">Faixa na tela Hoje depois de 7 dias</span></span>
+        <button class="interruptor" role="switch" aria-checked="${est.lembretePeso !== false}" data-acao="lembrete-peso" aria-label="Lembrete de pesagem"><span></span></button></div>
       <p class="suave">Desligar só esconde: nada do que você cadastrou é apagado.</p>
     </section>
     <section class="cartao">
@@ -870,11 +915,12 @@ function telaPerfil() {
     </section>
     <section class="cartao">
       <h2>Backup</h2>
-      <p class="suave">Seus registros ficam só neste aparelho. Exporte de vez em quando para não perder nada se trocar de celular.</p>
+      <p class="suave">Seus registros ficam só neste aparelho. Instalar o app em outro lugar não copia nada: para levar os dados, exporte aqui e importe lá. Backups do antigo Alimentação funcionam.</p>
       <div class="acoes"><button class="btn btn-contorno" data-acao="exportar">Exportar backup</button>
         <button class="btn btn-contorno" data-acao="importar">Importar backup</button></div>
     </section>
-    <p class="rodape">Valores dos alimentos aproximados da TACO (Unicamp) e da USDA. Este app não substitui orientação de nutricionista.</p>
+    <section class="ren-plate sobre">${simbolo('ren-plate__symbol')}<h2>Ambrosia</h2><span>A mesa posta. Parte do Renaissance.</span><span>Versão ${VERSAO_APP}</span></section>
+    <p class="rodape">${integracaoLigada() ? '' : 'Sem servidor, sem IA e sem ligação com outros apps: nada sai deste aparelho. '}Valores dos alimentos aproximados da TACO (Unicamp) e da USDA. Este app não substitui orientação de nutricionista ou médico.</p>
   </div>`;
 }
 
@@ -915,15 +961,16 @@ function render() {
   } else {
     $main.innerHTML = TELAS[ui.aba]();
   }
-  $nav.innerHTML = ABAS.map(([k, n]) => `<button data-acao="aba" data-aba="${k}" ${ui.aba === k ? 'aria-current="page"' : ''}>${icone(ICONES[k], 22)}<span>${n}</span></button>`).join('');
+  $nav.innerHTML = `<div class="ren-nav__brand">${simbolo('ren-symbol')}<span>Ambrosia</span></div>
+    <ul class="ren-nav__list">${ABAS.map(([k, n]) => `<li><button class="ren-nav__item" data-acao="aba" data-aba="${k}" ${ui.aba === k ? 'aria-current="page"' : ''}>${icone(ICONES[k], 24)}<span>${n}</span></button></li>`).join('')}</ul>`;
   if (ui.aviso) { alert(ui.aviso); ui.aviso = null; }
 }
 
 function aplicarTema() {
   const root = document.documentElement;
-  if (est.tema === 'sistema') delete root.dataset.tema; else root.dataset.tema = est.tema;
   const escuro = est.tema === 'escuro' || (est.tema === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', escuro ? '#0C0A09' : '#F7F7F5');
+  if (est.tema === 'sistema') delete root.dataset.renTheme; else root.dataset.renTheme = escuro ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', escuro ? '#1F2124' : '#FFFDF8');
 }
 
 // ---------- ações ----------
@@ -938,12 +985,14 @@ function aplicarQtd(id, qtd, alimento) {
     delete d.base[id];
   }
 }
-// Soma itens ({ alimentoId: qtd }) ao dia de hoje, qualquer que seja o dia aberto.
-function registrarHoje(itens) {
+// Soma uma receita (registroDeReceita) ao dia de hoje, qualquer que seja o dia
+// aberto, e guarda o registro para identificar como estimativa e poder desfazer.
+function registrarHoje(reg) {
   const antes = ui.dia;
   ui.dia = ui.hoje; // aplicarQtd usa o dia aberto
-  const d = diaDe(ui.hoje);
-  for (const [id, q] of Object.entries(itens)) aplicarQtd(id, (Number(d.itens?.[id]) || 0) + q);
+  const d = garantirDia(ui.hoje);
+  for (const [id, q] of Object.entries(reg.itens)) aplicarQtd(id, (Number(d.itens?.[id]) || 0) + q);
+  (d.receitas ??= []).push(reg);
   ui.dia = antes;
   persistir();
 }
@@ -1071,6 +1120,27 @@ const ACOES = {
     if (!r) return;
     const d = diaDe(ui.dia);
     for (const [id, q] of Object.entries(r.itens)) aplicarQtd(id, (Number(d.itens?.[id]) || 0) + Number(q));
+    // Refeição salva a partir de uma receita: também aparece como estimativa.
+    if (/^(pronto-|ref-rec-)/.test(r.id)) {
+      const kcal = Math.round(somarDia({ itens: r.itens }, catalogo()).kcal);
+      (garantirDia(ui.dia).receitas ??= []).push({ id: `rr${Date.now().toString(36)}`, receita: r.id, nome: r.nome, porcoes: 1, itens: { ...r.itens }, kcal });
+    }
+    persistir();
+  },
+  'receita-desfazer': (el) => {
+    const d = garantirDia(ui.dia);
+    const r = (d.receitas ?? []).find((x) => x.id === el.dataset.id);
+    if (!r) return;
+    for (const [id, q] of Object.entries(r.itens)) aplicarQtd(id, (Number(d.itens[id]) || 0) - Number(q));
+    d.receitas = d.receitas.filter((x) => x !== r);
+    persistir();
+  },
+  'lembrete-peso': () => { est.lembretePeso = est.lembretePeso === false; persistir(); },
+  'pref-abrir': () => { ui.prefAberto = !ui.prefAberto; },
+  preferido: (el) => {
+    const k = el.dataset.k;
+    const l = prioridade();
+    est.preferidos = l.includes(k) ? l.filter((x) => x !== k) : [...l, k].slice(0, MAX_PREFERIDOS);
     persistir();
   },
   'usar-plano': () => {
@@ -1080,7 +1150,7 @@ const ACOES = {
     for (const [id, q] of Object.entries(soma)) aplicarQtd(id, (Number(d.itens?.[id]) || 0) + q);
     persistir();
   },
-  'alim-vista': (el) => { ui.alimVista = el.dataset.v; ui.prontoComi = null; },
+  'alim-vista': (el) => { ui.alimVista = el.dataset.v; ui.prontoComi = null; ui.prontoConfirmar = null; },
   'pronto-salvar': (el) => {
     const c = CARDAPIOS.find((x) => x.id === el.dataset.id);
     if (!c || jaSalvo(est.refeicoes, c)) return;
@@ -1092,10 +1162,13 @@ const ACOES = {
     est.plano = limparApagadas(plano(), est.refeicoes);
     persistir();
   },
-  'pronto-comi': (el) => {
+  'pronto-comi': (el) => { ui.prontoConfirmar = el.dataset.id; ui.prontoComi = null; },
+  'pronto-nao': () => { ui.prontoConfirmar = null; },
+  'pronto-confirmar': (el) => {
     const c = CARDAPIOS.find((x) => x.id === el.dataset.id);
     if (!c) return;
-    registrarHoje(c.itens);
+    registrarHoje(registroDeReceita(receitaPronta(c, catalogo()), catalogo(), 1, Date.now()));
+    ui.prontoConfirmar = null;
     ui.prontoComi = c.id; // mostra a confirmação no cartão
   },
   'plano-dia': (el) => { ui.planoDia = Number(el.dataset.v); },
@@ -1143,11 +1216,12 @@ const ACOES = {
     const blob = new Blob([JSON.stringify(est, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `alimentacao-backup-${ui.hoje}.json`;
+    a.download = `ambrosia-backup-${ui.hoje}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
   importar: () => document.getElementById('arquivo-backup')?.click(),
+  atualizar: () => location.reload(),
   recarregar: () => { ui.erro = null; iniciar(); },
 };
 Object.assign(ACOES, academia.acoes, cozinha.acoes);
@@ -1206,6 +1280,8 @@ document.addEventListener('change', async (e) => {
 // Enter no campo de quantidade confirma e fecha o teclado.
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.matches('[data-qtd], [data-perfil], [data-treino-min], [data-sono], [data-preco]')) e.target.blur();
+  // No motor do Safari, o Enter num campo com sugestões não envia o formulário.
+  if (e.key === 'Enter' && !e.isComposing && e.target.matches('#compra-nome, #despensa-nome')) { e.preventDefault(); e.target.form.requestSubmit(); }
   if (e.key === 'Enter' && e.target.id === 'peso-hoje') { e.preventDefault(); ACOES['registrar-peso'](); render(); }
 });
 
@@ -1281,5 +1357,14 @@ async function iniciar() {
 
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // Chegou uma versão nova com o app aberto: avisa e espera. Nunca recarrega
+  // sozinho, para não perder um texto pela metade.
+  navigator.serviceWorker.addEventListener('controllerchange', async () => {
+    const nossas = (await caches.keys()).map((k) => Number(/^alimentacao-v(\d+)$/.exec(k)?.[1])).filter(Boolean);
+    if (Math.max(0, ...nossas) <= VERSAO_APP) return;
+    const $v = document.getElementById('aviso-versao');
+    $v.innerHTML = '<span>Há uma versão nova. Atualize quando terminar o que está fazendo.</span><button class="btn btn-primario" data-acao="atualizar">Atualizar</button>';
+    $v.hidden = false;
+  });
 }
 iniciar();

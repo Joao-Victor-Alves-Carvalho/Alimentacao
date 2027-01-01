@@ -2,7 +2,7 @@
 // Funções puras (sem DOM, sem armazenamento), testadas em tests/bemestar.test.mjs.
 import { MICROS, AMINOACIDOS, CEREBRO, IDEIAS } from './nutrientes.js';
 import {
-  calcularMetas, perfilDoDia, somarDia, metaAgua, avaliarCafeina, energiaInstavel, sugerirPara, kcalExercicio,
+  calcularMetas, perfilDoDia, somarDia, metaAgua, avaliarCafeina, muitoAcucar, sugerirPara, kcalExercicio, paraSugerir,
 } from './calculos.js';
 import { somarDias, dataDeChave } from './armazenamento.js';
 
@@ -16,31 +16,33 @@ export const CHECKIN = [
 ];
 
 // ---------- exames de sangue ----------
-// "baixo" = abaixo do limite inferior usual. Referências variam por laboratório.
+// O app só guarda e mostra os números que o João digita. Não compara com faixas
+// de referência nem diz se está baixo ou normal: isso depende do laboratório e de
+// quem pediu o exame.
 export const EXAMES = [
-  { k: 'vitD', nome: 'Vitamina D (25-OH)', u: 'ng/mL', baixo: 30, ref: '30 a 100', nutriente: 'vitD' },
-  { k: 'b12', nome: 'Vitamina B12', u: 'pg/mL', baixo: 300, ref: 'acima de 300', nutriente: 'b12' },
-  { k: 'ferritina', nome: 'Ferritina', u: 'ng/mL', baixo: 30, ref: 'acima de 30', nutriente: 'fe' },
-  { k: 'magnesio', nome: 'Magnésio', u: 'mg/dL', baixo: 1.8, ref: '1,8 a 2,6', nutriente: 'mg' },
-  { k: 'folato', nome: 'Folato (ácido fólico)', u: 'ng/mL', baixo: 4, ref: 'acima de 4', nutriente: 'b9' },
-  { k: 'zinco', nome: 'Zinco', u: 'µg/dL', baixo: 70, ref: '70 a 120', nutriente: 'zn' },
-  { k: 'omega3', nome: 'Índice ômega-3', u: '%', baixo: 8, ref: 'acima de 8', nutriente: 'epadha' },
+  { k: 'vitD', nome: 'Vitamina D (25-OH)', u: 'ng/mL' },
+  { k: 'b12', nome: 'Vitamina B12', u: 'pg/mL' },
+  { k: 'ferritina', nome: 'Ferritina', u: 'ng/mL' },
+  { k: 'magnesio', nome: 'Magnésio', u: 'mg/dL' },
+  { k: 'folato', nome: 'Folato (ácido fólico)', u: 'ng/mL' },
+  { k: 'zinco', nome: 'Zinco', u: 'µg/dL' },
+  { k: 'omega3', nome: 'Índice ômega-3', u: '%' },
 ];
 
 // exames: [{ k, valor, data: 'AAAA-MM-DD' }]
-export function ultimoExame(exames = [], k) {
-  return exames.filter((e) => e.k === k).sort((a, b) => (a.data < b.data ? 1 : -1))[0] ?? null;
+// Todos os resultados de um exame, do mais novo para o mais antigo.
+export function resultadosDe(exames = [], k) {
+  return exames.filter((e) => e.k === k).sort((a, b) => (a.data < b.data ? 1 : -1));
 }
+export const ultimoExame = (exames, k) => resultadosDe(exames, k)[0] ?? null;
 
-export function exameBaixo(exame) {
-  const def = EXAMES.find((e) => e.k === exame?.k);
-  return !!def && Number(exame.valor) < def.baixo;
-}
-
-// Nutrientes que o último exame de cada tipo mostrou baixos.
-export function nutrientesPrioritarios(exames = []) {
-  return EXAMES.filter((d) => exameBaixo(ultimoExame(exames, d.k))).map((d) => d.nutriente);
-}
+// ---------- preferências ----------
+// Nutrientes que o João escolheu ver primeiro nas sugestões (no máximo 5), por
+// vontade própria ou porque um profissional pediu. Substitui a prioridade que antes
+// era deduzida dos exames.
+export const NUTRIENTES_PREFERIVEIS = MICROS.filter((n) => !n.limite && !n.semMeta);
+export const MAX_PREFERIDOS = 5;
+export const preferidos = (lista) => (Array.isArray(lista) ? lista : []).filter((k) => NUTRIENTES_PREFERIVEIS.some((n) => n.k === k)).slice(0, MAX_PREFERIDOS);
 
 // ---------- peso ----------
 // pesos: [{ data, kg }]; um registro por dia (o novo substitui o do mesmo dia).
@@ -68,14 +70,13 @@ const media = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : n
 const temRegistro = (d) => !!d && Object.keys(d.itens ?? {}).length > 0;
 
 // Últimos 7 dias até `hoje` (inclusive).
-export function relatorioSemana({ dias = {}, catalogo, perfil, alimentos = [], exames = [], pesos = [], hoje }) {
+export function relatorioSemana({ dias = {}, catalogo, perfil, alimentos = [], prioridade = [], pesos = [], hoje }) {
   const chaves = Array.from({ length: 7 }, (_, i) => somarDias(hoje, -6 + i));
-  const prioridade = nutrientesPrioritarios(exames);
   const ateHora = perfil.cafeinaAte ?? 15;
 
   const registrados = [];
   const checkins = [];
-  let treinos = 0, minutosTreino = 0, kcalTreino = 0, cafeinaTardia = 0, energiaRuim = 0;
+  let treinos = 0, minutosTreino = 0, kcalTreino = 0, cafeinaTardia = 0, diasAcucar = 0;
   const contagem = {}; // k -> dias abaixo de 90%
   const faltaMedia = {}; // k -> soma da falta
   const metaSoma = {}; // k -> soma das metas
@@ -93,14 +94,14 @@ export function relatorioSemana({ dias = {}, catalogo, perfil, alimentos = [], e
     if (!temRegistro(d)) continue;
     const tot = somarDia(d, catalogo);
     const metas = calcularMetas(perfilDoDia(perfil, d), d.tipo, d.treino);
-    if (energiaInstavel(tot)) energiaRuim += 1;
+    if (muitoAcucar(tot)) diasAcucar += 1;
     registrados.push({
       kcal: tot.kcal / metas.kcal,
       prot: tot.prot / metas.prot,
       agua: (Number(d.agua) || 0) / metaAgua(perfil, d.tipo, d.treino),
     });
     for (const n of [...MICROS, ...AMINOACIDOS]) {
-      if (n.limite || tot[n.k] >= metas[n.k] * 0.9) continue;
+      if (n.limite || n.semMeta || tot[n.k] >= metas[n.k] * 0.9) continue;
       contagem[n.k] = (contagem[n.k] ?? 0) + 1;
       faltaMedia[n.k] = (faltaMedia[n.k] ?? 0) + (metas[n.k] - tot[n.k]);
       metaSoma[n.k] = (metaSoma[n.k] ?? 0) + metas[n.k];
@@ -121,7 +122,7 @@ export function relatorioSemana({ dias = {}, catalogo, perfil, alimentos = [], e
     .map((n) => ({
       k: n.k, nome: n.nome, u: n.u, dias: contagem[n.k],
       falta: faltaMedia[n.k] / contagem[n.k], meta: metaSoma[n.k] / contagem[n.k],
-      exame: prioridade.includes(n.k), cerebro: CEREBRO.includes(n.k),
+      preferido: prioridade.includes(n.k), cerebro: CEREBRO.includes(n.k),
     }))
     .sort((a, b) => peso(a.k) - peso(b.k) || b.dias - a.dias);
 
@@ -134,7 +135,7 @@ export function relatorioSemana({ dias = {}, catalogo, perfil, alimentos = [], e
     checkin: mediaCheckin,
     diasCheckin: checkins.length,
     treinos, minutosTreino, kcalTreino,
-    cafeinaTardia, energiaRuim,
+    cafeinaTardia, diasAcucar,
     cronicos,
     pesoVariacao: variacaoPeso(pesos, 7),
   };
@@ -142,8 +143,9 @@ export function relatorioSemana({ dias = {}, catalogo, perfil, alimentos = [], e
   return r;
 }
 
-// Até 3 ajustes, do mais importante para o menos.
-export function ajustesDaSemana(r, alimentos, perfil) {
+// Até 3 ideias opcionais, na ordem de preferência do João.
+export function ajustesDaSemana(r, todosAlimentos, perfil) {
+  const alimentos = paraSugerir(todosAlimentos);
   const candidatos = [];
   const nutriente = (c) => {
     // falta média por dia, resolvida com os alimentos do cardápio
@@ -151,13 +153,13 @@ export function ajustesDaSemana(r, alimentos, perfil) {
     return { tipo: 'nutriente', cronico: c, sugestao, ideia: IDEIAS[c.k] ?? IDEIAS.amino };
   };
   const [primeiro, ...outros] = r.cronicos;
-  if (primeiro && (primeiro.exame || primeiro.cerebro)) candidatos.push(nutriente(primeiro));
+  if (primeiro && (primeiro.preferido || primeiro.cerebro)) candidatos.push(nutriente(primeiro));
   if (r.checkin.sono !== null && r.checkin.sono < 7) candidatos.push({ tipo: 'sono', valor: r.checkin.sono });
   if (r.prot !== null && r.prot < 0.9) candidatos.push({ tipo: 'proteina', valor: r.prot });
   if (r.agua !== null && r.agua < 0.8) candidatos.push({ tipo: 'agua', valor: r.agua, meta: metaAgua(perfil, 'comum') });
   if (r.cafeinaTardia >= 2) candidatos.push({ tipo: 'cafeina', valor: r.cafeinaTardia, ate: perfil.cafeinaAte ?? 15 });
-  if (r.energiaRuim >= 2) candidatos.push({ tipo: 'energia', valor: r.energiaRuim });
-  if (primeiro && !(primeiro.exame || primeiro.cerebro)) candidatos.push(nutriente(primeiro));
+  if (r.diasAcucar >= 2) candidatos.push({ tipo: 'acucar', valor: r.diasAcucar });
+  if (primeiro && !(primeiro.preferido || primeiro.cerebro)) candidatos.push(nutriente(primeiro));
   for (const c of outros) candidatos.push(nutriente(c));
   return candidatos.slice(0, 3);
 }

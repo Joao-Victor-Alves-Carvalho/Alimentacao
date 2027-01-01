@@ -45,10 +45,12 @@ export const VITAMINAS = [
 // Gorduras essenciais e compostos ligados a desempenho e recuperação.
 // Podem vir da comida ou de suplemento (cápsula de ômega-3, creatina).
 export const OUTROS = [
-  { k: 'epadha', nome: 'Ômega-3 EPA + DHA', u: 'g', dica: 'de peixes ou suplemento' },
+  { k: 'epadha', nome: 'Ômega-3 EPA + DHA', u: 'g', dica: 'principalmente de peixes' },
   { k: 'ala', nome: 'Ômega-3 ALA', u: 'g', dica: 'de sementes e óleos vegetais' },
   { k: 'colina', nome: 'Colina', u: 'mg' },
-  { k: 'creatina', nome: 'Creatina', u: 'g', dica: 'referência para quem treina' },
+  // Não é nutriente essencial e a comida dificilmente passa de 1 g por dia: aparece
+  // só como registro, sem meta, sem "baixo" e sem sugestão (docs/AUDITORIA-SAUDE.md).
+  { k: 'creatina', nome: 'Creatina', u: 'g', dica: 'só registro, sem meta', semMeta: true },
 ];
 
 // Referência da OMS (mg por kg de peso por dia).
@@ -69,7 +71,8 @@ export const MICROS = [FIBRA, ...VITAMINAS, ...MINERAIS, ...OUTROS];
 export const TODOS = [...MACROS, ACUCAR, ...MICROS, ...AMINOACIDOS];
 export const CHAVES = TODOS.map((n) => n.k);
 
-// Ideias de alimentos para cadastrar quando o cardápio não cobre um nutriente.
+// Ideias de alimentos (nunca suplementos) para cadastrar quando o cardápio não
+// cobre um nutriente.
 export const IDEIAS = {
   fibra: 'chia, linhaça, feijão',
   ca: 'iogurte, queijo, sardinha',
@@ -83,7 +86,7 @@ export const IDEIAS = {
   se: 'castanha-do-pará, peixes, ovos',
   vitA: 'cenoura, abóbora, espinafre',
   vitC: 'laranja, acerola, kiwi',
-  vitD: 'salmão, sardinha (e sol)',
+  vitD: 'salmão, sardinha, ovos',
   vitE: 'amêndoas, semente de girassol, azeite',
   vitK: 'couve, espinafre, brócolis',
   b1: 'carne de porco, aveia, feijão',
@@ -93,15 +96,16 @@ export const IDEIAS = {
   b9: 'folhas verdes, feijão, lentilha',
   b12: 'carne bovina, sardinha, ovos',
   b5: 'ovos, frango, cogumelos, abacate',
-  epadha: 'sardinha, salmão ou cápsula de ômega-3',
+  epadha: 'sardinha, salmão, atum',
   ala: 'linhaça, chia, nozes',
   colina: 'ovos, fígado, carnes',
-  creatina: 'carne vermelha, peixes ou creatina monoidratada',
-  amino: 'carnes, peixes, ovos, whey',
+  creatina: 'carne vermelha, peixes',
+  amino: 'carnes, peixes, ovos, laticínios, feijão com arroz',
 };
 
-// Nutrientes ligados a foco, memória e disposição mental (quadro "Cérebro").
-// Têm prioridade nas sugestões.
+// Nutrientes que participam do funcionamento normal do sistema nervoso (quadro
+// "Cérebro"). Vêm antes nas sugestões por preferência do João; comer além da
+// referência não melhora foco nem memória, e o app não diz que melhora.
 export const CEREBRO = ['epadha', 'colina', 'b12', 'b9', 'fe', 'vitD', 'mg'];
 
 // Cafeína típica por porção (mg). Varia por marca e preparo.

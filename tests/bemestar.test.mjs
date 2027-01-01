@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { calcularMetas, kcalExercicio, metaAgua, sugestoes, somarDia } from '../js/calculos.js';
 import {
-  EXAMES, ultimoExame, exameBaixo, nutrientesPrioritarios, registrarPeso, diasDesdeUltimoPeso,
+  EXAMES, ultimoExame, resultadosDe, preferidos, MAX_PREFERIDOS, registrarPeso, diasDesdeUltimoPeso,
   variacaoPeso, relatorioSemana,
 } from '../js/bemestar.js';
 import { somarDias } from '../js/armazenamento.js';
@@ -44,23 +44,27 @@ test('peso: um registro por dia, ordenado, variação e lembrete semanal', () =>
   assert.equal(diasDesdeUltimoPeso([], '2026-11-17'), Infinity);
 });
 
-test('exames: último resultado e nutrientes prioritários', () => {
+test('exames: o app guarda e ordena, sem dizer se está alto ou baixo', () => {
   const ex = [
     { k: 'vitD', valor: 35, data: '2026-01-10' },
     { k: 'vitD', valor: 22, data: '2026-10-01' },
     { k: 'b12', valor: 450, data: '2026-10-01' },
   ];
   assert.equal(ultimoExame(ex, 'vitD').valor, 22);
-  assert.ok(exameBaixo(ultimoExame(ex, 'vitD')));
-  assert.deepEqual(nutrientesPrioritarios(ex), ['vitD']);
-  assert.ok(EXAMES.every((e) => e.baixo > 0 && e.nutriente));
+  assert.deepEqual(resultadosDe(ex, 'vitD').map((e) => e.valor), [22, 35]);
+  // Nenhuma faixa de referência nem ligação com nutriente: não há o que interpretar.
+  for (const e of EXAMES) assert.deepEqual(Object.keys(e).sort(), ['k', 'nome', 'u'], e.k);
 });
 
-test('exame baixo vem antes de tudo nas sugestões', () => {
+test('nutriente escolhido pelo João vem antes de tudo nas sugestões', () => {
   const metas = calcularMetas(perfil, 'comum');
   const { lista } = sugestoes(somarDia({ itens: {} }, cat), metas, dados.alimentos, ['zn']);
   assert.equal(lista[0].alvo.k, 'zn');
-  assert.ok(lista[0].alvo.exame);
+  assert.ok(lista[0].alvo.preferido);
+  // Só aceita nutrientes com referência, no máximo MAX_PREFERIDOS.
+  assert.deepEqual(preferidos(['zn', 'na', 'creatina', 'xyz', 'fe']), ['zn', 'fe']);
+  assert.equal(preferidos(['zn', 'fe', 'mg', 'ca', 'k', 'vitC']).length, MAX_PREFERIDOS);
+  assert.deepEqual(preferidos(null), []);
 });
 
 test('relatório da semana: médias, crônicos e ajustes', () => {
