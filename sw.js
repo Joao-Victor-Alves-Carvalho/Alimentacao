@@ -1,7 +1,11 @@
 // Service worker: deixa o app abrir sem internet.
 // Estratégia: rede primeiro (pega sempre a versão nova) e, sem rede, usa o cache.
 // Ao mudar arquivos do app, aumente VERSAO.
-const VERSAO = 'alimentacao-v24';
+const VERSAO = 'alimentacao-v25';
+// Os caches são compartilhados por todos os apps da mesma origem (github.io).
+// Só são deste app os que têm exatamente este formato, usado desde a v1: nunca
+// apague nem leia os outros (ex.: Alexandria).
+const CACHE_DESTE_APP = /^alimentacao-v\d+$/;
 const ARQUIVOS = [
   './',
   'index.html',
@@ -35,7 +39,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((chaves) => Promise.all(chaves.filter((k) => k !== VERSAO).map((k) => caches.delete(k))))
+      .then((chaves) => Promise.all(chaves.filter((k) => CACHE_DESTE_APP.test(k) && k !== VERSAO).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -52,6 +56,6 @@ self.addEventListener('fetch', (e) => {
         }
         return resp;
       })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('index.html'))),
+      .catch(() => caches.open(VERSAO).then((c) => c.match(req, { ignoreSearch: true }).then((r) => r || c.match('index.html')))),
   );
 });
