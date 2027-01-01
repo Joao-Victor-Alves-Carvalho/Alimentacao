@@ -225,6 +225,10 @@ for (const aparelho of Object.keys(APARELHOS)) {
       const nav = await p.locator('#nav').boundingBox();
       if (width < 600) assert.ok(nav.y + nav.height >= height - 1 && nav.width === width, 'barra inferior');
       else assert.ok(nav.x === 0 && nav.height >= height - 1 && Math.round(nav.width) === (width < 1024 ? 88 : 248), `barra lateral ${JSON.stringify(nav)}`);
+      // Os nomes da navegação não se encostam e a marca cabe no lugar dela.
+      const sobras = await p.$$eval('#nav .ren-nav__item', (els) => els.map((e) => e.getBoundingClientRect().width - e.querySelector('span').getBoundingClientRect().width));
+      assert.ok(Math.min(...sobras) >= 2, `rótulos apertados: ${sobras.map(Math.round)}`);
+      if (width >= 600) assert.ok((await p.locator('#nav .ren-symbol').boundingBox()).width <= 48);
       const conferir = async (onde) => {
         assert.ok(await semSobra(p) <= 0, `${onde}: rola para o lado (${await semSobra(p)} px)`);
         assert.deepEqual(await pequenos(p, aparelho === 'desktop' ? 35.5 : 43.5), [], `${onde}: alvo menor que 44 px`);

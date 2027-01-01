@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # o teste de migração extrai a v25 publicada do histórico
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -17,11 +19,16 @@ jobs:
       - run: npm run check
       - name: JSON dos alimentos é válido
         run: node -e "JSON.parse(require('fs').readFileSync('data/alimentos.json','utf8'))"
-      # Testes de tela: abrem o app num Chromium simulando um iPhone.
+      # Testes de tela: abrem o app simulando iPhone 15, Tab S6 Lite e computador,
+      # no Chromium e no WebKit (motor do Safari).
       # O Playwright só é instalado aqui (o app continua sem dependências).
-      - name: Instalar navegador dos testes de tela
+      - name: Instalar navegadores dos testes de tela
         run: |
           npm install --no-save playwright@1.63.0
-          npx playwright install --with-deps chromium
-      - name: Testes de tela (iPhone simulado)
+          npx playwright install --with-deps chromium webkit
+      - name: Testes de tela (Chromium)
         run: npm run e2e
+      - name: Testes de tela (WebKit)
+        run: npm run e2e
+        env:
+          NAVEGADOR: webkit

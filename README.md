@@ -1,4 +1,7 @@
-# Alimentação
+# Ambrosia
+
+> Antigo **Alimentação**. Faz parte do Renaissance, o conjunto de aplicativos
+> pessoais do João. Endereço, dados e backups são os mesmos.
 
 App pessoal (PWA) para controlar a alimentação do dia a dia com foco em alta
 performance: calorias, macros, **vitaminas, minerais e os 9 aminoácidos
@@ -11,20 +14,22 @@ essenciais**, com metas diferentes para **dia de treino** e **dia comum**.
   No fim da tela dá para mostrar ou ocultar a análise completa.
   Também mostra o quadro **Cérebro** (ômega-3, colina, B12, folato, ferro,
   vitamina D e magnésio), os contadores de **água** e **cafeína** (com aviso de
-  cafeína tarde) e um aviso de **energia instável** quando o dia tem muito
-  açúcar e pouca fibra e proteína.
+  cafeína tarde) e uma informação quando boa parte da energia do dia vem de
+  açúcares.
   Também tem o **check-in do dia** (horas e qualidade do sono, energia, foco e
   humor, de 1 a 5), o **treino detalhado** (modalidade, duração e intensidade,
   que ajustam as calorias do dia), as **refeições salvas** (marcar várias coisas
   com um toque) e o lembrete semanal de **pesagem**.
-- **Análise**: tudo o que está baixo, na meta ou acima do limite, e sugestões
-  de quanto comer dos seus alimentos para fechar as metas.
-- **Histórico**: **relatório da semana** (médias, nutrientes que ficaram baixos e
-  3 ajustes para a próxima semana), **gráfico de peso**, e últimos dias; toque num dia para ver e corrigir.
+- **Análise**: o que está abaixo, na referência ou acima do limite, e ideias
+  opcionais com comida do cardápio.
+- **Histórico**: **relatório da semana** (médias, nutrientes abaixo da referência e
+  até 3 ideias), **gráfico de peso**, e últimos dias; toque num dia para ver e corrigir.
 - **Alimentos**: o cardápio. Ligue ou desligue alimentos da lista rápida, apague
   ou cadastre manualmente.
-- **Perfil**: **exames de sangue** (vitamina D, B12, ferritina, magnésio, folato,
-  zinco, índice ômega-3; o que estiver baixo vira prioridade nas sugestões), peso, altura, idade, sexo, rotina e objetivo (as metas se calculam
+- **Receitas** e **Lista de compras** (na aba Alimentos): veja o
+  [manual](docs/MANUAL.md).
+- **Perfil**: caderno de **exames** (só guarda, não interpreta), nutrientes que
+  você quer ver primeiro, peso, altura, idade, sexo, rotina e objetivo (as metas se calculam
   sozinhas), tema claro/escuro/automático e backup.
 
 ## Instalar no celular
@@ -70,9 +75,15 @@ Sem build: HTML, CSS e JavaScript puros (módulos ES).
 
 ```bash
 npm test          # testes dos cálculos e dos dados (node --test)
+npm run e2e       # testes de tela (NAVEGADOR=webkit usa o motor do Safari)
 npm run check     # verifica a sintaxe dos arquivos JS
 python3 -m http.server 8000   # abrir http://localhost:8000
 ```
+
+## Documentos
+
+[Manual](docs/MANUAL.md) · [Compatibilidade](docs/COMPATIBILIDADE.md) ·
+[Auditoria de saúde](docs/AUDITORIA-SAUDE.md) · [HANDOFF](docs/HANDOFF.md)
 
 ## Agentes de IA
 

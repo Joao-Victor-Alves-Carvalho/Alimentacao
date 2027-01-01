@@ -203,10 +203,15 @@ details summary { cursor: pointer; color: var(--acento); font-size: 14px; font-w
 .meta-kcal { font-size: 21px; font-weight: 650; color: var(--texto); }
 
 /* Navegação: o desenho (barra inferior, trilho ou barra lateral) vem de ren-nav. */
-#nav .ren-nav__item { width: 100%; border: 0; cursor: pointer; }
-#nav .ren-nav__item:not([aria-current]):not(:hover) { background: transparent; }
-@media (max-width: 599px) {
-  #nav .ren-nav__item { background: transparent; padding-inline: 1px; }
+/* Aqui se repete o que "button { font: inherit }" acima tiraria do componente. */
+#nav .ren-nav__item { width: 100%; border: 0; cursor: pointer; background: transparent; color: var(--ren-ink-2); font: 500 0.75rem / 1.2 var(--ren-font-text); }
+#nav .ren-nav__item[aria-current] { color: var(--ren-accent); font-weight: 650; }
+#nav .ren-symbol { width: 40px; height: 40px; flex: none; color: var(--ren-accent); }
+@media (max-width: 599px) { #nav .ren-nav__item { padding-inline: 0; } }
+@media (hover: hover) { #nav .ren-nav__item:hover { color: var(--ren-ink); background: var(--ren-accent-soft); } }
+@media (min-width: 1024px) {
+  #nav .ren-nav__item { font-size: var(--ren-text-control); }
+  #nav .ren-nav__item[aria-current] { background: var(--ren-accent-soft); color: var(--ren-on-accent-soft); }
 }
 
 button:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
@@ -540,11 +545,19 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); 
 .ing-nota { grid-column: 1 / 4; }
 .ing-nota:empty { display: none; }
 
+/* Seta própria: no Safari, a aparência nativa ignora as cores do tema. */
+.campo select {
+  appearance: none; -webkit-appearance: none; padding-right: 30px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 16px center, right 11px center; background-size: 5px 5px; background-repeat: no-repeat;
+}
+
 /* Marca */
 .marca-linha { display: flex; align-items: center; gap: 8px; color: var(--acento); }
 .marca-linha svg { width: 28px; height: 28px; flex: none; }
 .marca-linha span { font: 400 var(--ren-text-lg) / 1 var(--ren-font-display); color: var(--texto); }
 .sobre { min-height: 168px; }
+.sobre .ren-plate__symbol { left: auto; right: 16px; bottom: 16px; width: 120px; height: 120px; }
 
 /* Receita no registro do dia, habituais, listas salvas e várias receitas */
 .registrada { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--borda); }
@@ -562,6 +575,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); 
 
 /* Tablet e computador: trilho ou barra lateral e colunas */
 @media (min-width: 600px) {
+  .marca-linha { display: none; } /* a marca já está no trilho */
   #conteudo > .tela { max-width: 640px; }
   .barra-escolha { bottom: 12px; }
   #aviso-versao { bottom: 20px; }

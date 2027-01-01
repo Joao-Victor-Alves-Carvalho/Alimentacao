@@ -1,4 +1,4 @@
-# Alimentação — manual dos agentes (Claude e Codex)
+# Ambrosia (antigo Alimentação) — manual dos agentes (Claude e Codex)
 
 Este arquivo é a **fonte única de instruções** para qualquer agente de IA que
 trabalhe neste repositório: o Claude (Claude Code) e o Codex (ChatGPT). O
@@ -7,6 +7,11 @@ trabalhe neste repositório: o Claude (Claude Code) e o Codex (ChatGPT). O
 Conversa, código, commits e documentação em **português do Brasil**.
 
 ## O que é o projeto
+
+**Ambrosia** é o nome do app dentro do Renaissance. O repositório, o endereço, a
+chave `alimentacao:v1`, o prefixo de cache `alimentacao-v` e o `start_url`
+**continuam com o nome antigo de propósito**: renomear perde dados do João.
+Estado atual e pendências: `docs/HANDOFF.md`.
 
 App pessoal do **João** (PWA, uso principal no **iPhone**, instalado pela tela
 de início) para controlar a alimentação com foco em **desempenho físico e
@@ -26,14 +31,14 @@ os 9 aminoácidos essenciais, com metas por **dia de treino / dia comum** e por
 
 - **Hoje**: data do dia (setas para dias passados, editáveis), treino/comum,
   fase da dieta, treino detalhado (modalidade, minutos, intensidade → kcal pelo
-  MET), calorias e macros, aviso de energia instável (açúcar sem fibra/proteína),
+  MET), calorias e macros, informação sobre açúcares do dia,
   quadro **Cérebro** (ômega-3, colina, B12, folato, ferro, vitamina D, magnésio),
   água, cafeína (com aviso de horário), check-in (sono, energia, foco, humor),
   lembrete de pesagem, **Refeições** salvas (seção própria) e a lista rápida
   agrupada por **categorias** recolhíveis.
 - **Análise**: tudo o que está baixo, na meta ou acima do limite, e sugestões de
-  quanto comer dos alimentos cadastrados (prioridade: exame baixo → cérebro →
-  resto), com plano combinado e botão "Comi".
+  quanto comer dos alimentos cadastrados (ordem: o que o João escolheu →
+  cérebro → resto; nunca suplementos nem doces), com plano combinado e botão "Comi".
 - **Histórico**: relatório da semana com ajustes, gráfico de peso, proteína dos
   últimos 7 dias, lista de dias.
 - **Alimentos**: cardápio por categoria, lista rápida liga/desliga, apagar,
@@ -51,12 +56,13 @@ os 9 aminoácidos essenciais, com metas por **dia de treino / dia comum** e por
     nos nutrientes; texto livre fica só na receita. "O que tenho em casa" sugere
     receitas em que faltam no máximo 2 ingredientes. Filtros: tempo, até 4
     ingredientes, favoritas, minhas, etiquetas. "Registrar no Hoje" (por porção,
-    sempre no dia de hoje), "Salvar nas refeições" e "Pôr na lista de compras".
+    sempre no dia de hoje, com confirmação, valores estimados e Desfazer), compras
+    de várias receitas juntas, "Salvar nas refeições" e "Pôr na lista de compras".
     **Sem restrição alimentar automática**: preferências são só as que o João marcar.
   - **Lista de compras**: itens manuais, das receitas ou do plano da semana, por
     seção do mercado, com quantidade e unidade; editar, marcar, remover; "Concluir
-    compra" guarda os marcados no histórico (dá para usar de novo) e os marca em
-    "O que tenho em casa". A lista calculada do Plano (com preços) continua lá.
+    compra" guarda os marcados no histórico (dá para usar de novo) e oferece um
+    botão para marcá-los em "O que tenho em casa". Tem itens habituais e listas salvas. A lista calculada do Plano (com preços) continua lá.
 - **Academia** (inspirada no Relógio do iPhone): **Treino** (registro de
   musculação: começar treino, adicionar exercícios, registrar séries de carga ×
   repetições já preenchidas com a última vez, descanso automático entre séries
@@ -98,9 +104,12 @@ Sem build: HTML, CSS e JavaScript puros (módulos ES). Não há dependências.
 | `js/receitas.js`, `js/compras.js` | Funções puras dos módulos Receitas e Lista de compras |
 | `js/cozinha-tela.js` | Telas dos dois módulos (mesmo padrão da Academia: `criarCozinha({...})`) |
 | `js/treino.js`, `js/treino-tela.js` | Registro de treino: lógica pura (sessões, séries, 1RM, evolução) e a seção Treino da Academia |
+| `renaissance/` | Identidade oficial (renaissance-design). **Não editar à mão** |
+| `js/integracao.js` | Ponto de encaixe futuro com o renaissance-core; fechado, sem rede |
+| `js/versao.js` | Versão mostrada no Perfil, igual à `VERSAO` do `sw.js` |
 | `js/academia-tela.js` | Tela da Academia, som (Web Audio), tela ligada (Wake Lock), avisos |
 | `data/alimentos.json` | Alimentos padrão, valores **por 100 g** (ou 100 ml) |
-| `sw.js` | Service worker (offline). **Aumente `VERSAO` a cada mudança no app.** |
+| `sw.js` | Service worker (offline). **Aumente `VERSAO` (e `js/versao.js`) a cada mudança no app.** Nunca apague nem leia caches sem o prefixo `alimentacao-v` |
 | `tests/*.test.mjs` | Testes (`node --test`) |
 | `tests/e2e/` | Testes de tela com Playwright (`npm run e2e`) e servidor estático sem dependências |
 | `docs/PARCERIA.md` | Como Claude e Codex dividem e coordenam o trabalho |
@@ -110,7 +119,8 @@ Sem build: HTML, CSS e JavaScript puros (módulos ES). Não há dependências.
 ```bash
 npm test        # testes dos cálculos e da integridade dos alimentos
 npm run check   # sintaxe de todos os arquivos JS
-npm run e2e     # testes de tela: iPhone simulado no Chromium (precisa do Playwright)
+npm run e2e     # testes de tela no Chromium (precisa do Playwright)
+NAVEGADOR=webkit npm run e2e   # os mesmos, no motor do Safari
 python3 -m http.server 8000   # abrir http://localhost:8000 (se puder testar no navegador)
 ```
 
@@ -279,6 +289,12 @@ Os dois agentes (Claude e Codex) têm a **mesma liberdade** aqui.
   mudança).
 
 ## Regras do produto
+
+- **Facilitar, não cobrar**: nada de restrição agressiva, alerta de culpa ou
+  cardápio imposto. Sugestão é opcional.
+- Nunca sugerir suplementos, interpretar exames ou prometer efeito em foco,
+  memória ou doença (`docs/AUDITORIA-SAUDE.md`, `tests/saude.test.mjs`).
+- Sem IA, sincronização ou ligação com o Core sem pedido explícito do João.
 
 - Toda meta nova precisa de fonte (IOM/DRI, OMS, ISSFAL etc.) citada no código
   ou no app. Não dê conselho médico; para exames e suplementos, diga para
