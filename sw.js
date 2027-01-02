@@ -1,7 +1,9 @@
 // Service worker: deixa o app abrir sem internet.
 // Estratégia: rede primeiro (pega sempre a versão nova) e, sem rede, usa o cache.
-// Ao mudar arquivos do app, aumente VERSAO.
-const VERSAO = 'alimentacao-v25';
+// Ao mudar arquivos do app, aumente VERSAO (e o número igual em js/versao.js).
+// O app hoje se chama Ambrosia, mas o prefixo "alimentacao-v" não muda: é por ele
+// que o app reconhece e limpa só os próprios caches.
+const VERSAO = 'alimentacao-v26';
 // Os caches são compartilhados por todos os apps da mesma origem (github.io).
 // Só são deste app os que têm exatamente este formato, usado desde a v1: nunca
 // apague nem leia os outros (ex.: Alexandria).
@@ -25,11 +27,27 @@ const ARQUIVOS = [
   'js/compras.js',
   'js/receitas.js',
   'js/cozinha-tela.js',
+  'js/versao.js',
+  'js/integracao.js',
   'data/alimentos.json',
-  'icones/icone-192.png',
-  'icones/icone-512.png',
-  'icones/apple-touch-icon.png',
-  'icones/icone-32.png',
+  'renaissance/css/renaissance.css',
+  'renaissance/css/tema.css',
+  'renaissance/fonts/hanken-grotesk-latin-ext-wght-normal.woff2',
+  'renaissance/fonts/hanken-grotesk-latin-wght-italic.woff2',
+  'renaissance/fonts/hanken-grotesk-latin-wght-normal.woff2',
+  'renaissance/fonts/ibm-plex-mono-latin-400-normal.woff2',
+  'renaissance/fonts/ibm-plex-mono-latin-500-normal.woff2',
+  'renaissance/fonts/ibm-plex-mono-latin-ext-400-normal.woff2',
+  'renaissance/fonts/marcellus-latin-400-normal.woff2',
+  'renaissance/fonts/marcellus-latin-ext-400-normal.woff2',
+  'renaissance/marca/favicon.svg',
+  'renaissance/marca/favicon-32.png',
+  'renaissance/marca/apple-touch-icon.png',
+  'renaissance/marca/icon-192.png',
+  'renaissance/marca/icon-512.png',
+  'renaissance/marca/maskable-192.png',
+  'renaissance/marca/maskable-512.png',
+  'renaissance/marca/monochrome-512.png',
 ];
 
 self.addEventListener('install', (e) => {

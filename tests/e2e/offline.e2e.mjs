@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { servir } from './servidor.mjs';
 
-const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const playwright = createRequire(import.meta.url)('playwright');
+const { devices } = playwright;
+const motor = playwright[process.env.NAVEGADOR || 'chromium'];
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url));
 const SW_NOVO = await readFile(join(RAIZ, 'sw.js'), 'utf8');
 // Cópia exata da versão publicada com o defeito (apagava os caches de todos).
@@ -21,14 +23,14 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => e.respondWith(fetch(e.request).catch(() => caches.open('alexandria-v1').then((c) => c.match(e.request)).then((r) => r || Response.error()))));`;
 
 let navegador;
-before(async () => { navegador = await chromium.launch(); });
+before(async () => { navegador = await motor.launch(); });
 after(async () => { await navegador?.close(); });
 
 async function preparar(t, sw) {
   const pasta = await mkdtemp(join(tmpdir(), 'origem-'));
   const app = join(pasta, 'Alimentacao');
   await mkdir(join(pasta, 'Alexandria'), { recursive: true });
-  for (const x of ['index.html', 'manifest.webmanifest', 'css', 'js', 'data', 'icones']) await cp(join(RAIZ, x), join(app, x), { recursive: true });
+  for (const x of ['index.html', 'manifest.webmanifest', 'css', 'js', 'data', 'icones', 'renaissance']) await cp(join(RAIZ, x), join(app, x), { recursive: true });
   await writeFile(join(app, 'sw.js'), sw);
   await writeFile(join(pasta, 'Alexandria/index.html'), '<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><h1>Alexandria</h1><script>navigator.serviceWorker.register("sw.js")</script>');
   await writeFile(join(pasta, 'Alexandria/livro.txt'), 'texto do livro');

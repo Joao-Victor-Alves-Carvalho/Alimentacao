@@ -62,7 +62,8 @@ test('status e contagem', () => {
   const metas = calcularMetas(perfil, 'comum');
   const c = contarNaMeta(somarDia({ itens: {} }, cat), metas);
   assert.equal(c.micros, 0);
-  assert.equal(c.microsTotal, MICROS.length - 1);
+  // Sódio é limite; creatina é só registro (sem meta).
+  assert.equal(c.microsTotal, MICROS.filter((n) => !n.limite && !n.semMeta).length);
   assert.equal(c.aminosTotal, AMINOACIDOS.length);
 });
 
@@ -82,7 +83,7 @@ test('sugestão parcial quando o cardápio não cobre', () => {
 test('dia vazio gera plano e sugestões para tudo que falta', () => {
   const metas = calcularMetas(perfil, 'treino');
   const { lista, plano } = sugestoes(somarDia({ itens: {} }, cat), metas, dados.alimentos);
-  assert.equal(lista.length, MICROS.length - 1 + AMINOACIDOS.length);
+  assert.equal(lista.length, MICROS.filter((n) => !n.limite && !n.semMeta).length + AMINOACIDOS.length);
   assert.ok(Object.keys(plano).length > 0);
 });
 
@@ -108,7 +109,7 @@ test('nenhuma sugestão passa de ~400 kcal', () => {
   }
 });
 
-test('ômega-3 e creatina: metas e sugestões com peixe ou suplemento', () => {
+test('ômega-3 e creatina: referências e o que os alimentos cadastrados fornecem', () => {
   const metas = calcularMetas(perfil, 'treino');
   assert.equal(metas.epadha, 0.5);
   assert.equal(metas.creatina, 3);

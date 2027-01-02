@@ -1,13 +1,17 @@
-// Testes de tela: abrem o app num Chromium simulando um iPhone e usam como o João usa.
-// Rodam no CI (workflow "testes") e localmente com `npm run e2e` (precisa do Playwright).
+// Testes de tela: abrem o app simulando um iPhone e usam como o João usa.
+// Rodam no CI (workflow "testes") e localmente com `npm run e2e` (precisa do Playwright),
+// no Chromium e, com NAVEGADOR=webkit, no WebKit (o motor do Safari).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { servir } from './servidor.mjs';
+import { recarregar } from './apoio.mjs';
 
 // require (e não import) para achar o Playwright instalado globalmente ou em node_modules.
-const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const playwright = createRequire(import.meta.url)('playwright');
+const { devices } = playwright;
+const motor = playwright[process.env.NAVEGADOR || 'chromium'];
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url));
 const ABAS = ['hoje', 'analise', 'historico', 'alimentos', 'academia', 'perfil'];
@@ -16,7 +20,7 @@ let site;
 
 before(async () => {
   site = await servir(RAIZ);
-  navegador = await chromium.launch();
+  navegador = await motor.launch();
 });
 after(async () => {
   await navegador?.close();
@@ -64,7 +68,7 @@ test('registrar alimento soma calorias e continua salvo depois de reabrir', asyn
   await p.click('[data-acao=mais][data-id=ovo]');
   const depois = await kcal();
   assert.ok(depois > antes, `calorias não subiram (${antes} → ${depois})`);
-  await p.reload();
+  await recarregar(p);
   await p.waitForSelector('.item');
   assert.equal(await kcal(), depois);
   assert.equal(await p.inputValue('[data-qtd=ovo]'), '2');
@@ -170,7 +174,7 @@ for (const tema of ['light', 'dark']) {
     assert.match(await p.locator('.stats').innerText(), /65,5 kg/);
     await cabe('evolução do exercício');
     // Depois de reabrir, o histórico continua e o Hoje virou dia de treino.
-    await p.reload();
+    await recarregar(p);
     await p.waitForSelector('.item');
     assert.equal(await p.getAttribute('[data-acao=tipo][data-tipo=treino]', 'aria-pressed'), 'true');
     await aba(p, 'academia');
@@ -209,7 +213,7 @@ for (const tema of ['light', 'dark']) {
     await cabe('plano e compras');
     // Amanhã, no Hoje: "+ Plano de hoje" marca o Café de uma vez.
     await p.clock.fastForward(24 * 60 * 60 * 1000);
-    await p.reload();
+    await recarregar(p);
     await p.waitForSelector('.item');
     await p.click('[data-acao=usar-plano]');
     assert.equal(await p.inputValue('[data-qtd=ovo]'), '2');
@@ -235,6 +239,7 @@ for (const tema of ['light', 'dark']) {
     await p.click('[data-acao=plano-ref]:has-text("Crepioca")');
     assert.match(await p.locator('.plano-semana').innerText(), /Qui[\s\S]*Crepioca/);
     await p.click('[data-acao=pronto-comi][data-id=crepioca]');
+    await p.click('[data-acao=pronto-confirmar][data-id=crepioca]');
     await p.waitForSelector('.cardapio [role=status]');
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'tela mais larga que o celular');
     assert.deepEqual(await alvosPequenos(p), []);
@@ -285,7 +290,7 @@ for (const tema of ['light', 'dark']) {
     assert.match(await p.locator('.cartao-topo').innerText(), /Faltam 1/);
     await p.click('[data-acao=compras-concluir]');
     assert.equal(await p.locator('.compra-linha').count(), 1);
-    await p.reload();
+    await recarregar(p);
     await p.waitForSelector('.item');
     await aba(p, 'alimentos');
     await p.click('[data-acao=alim-vista][data-v=compras]');
@@ -331,6 +336,9 @@ for (const tema of ['light', 'dark']) {
     await cabeNoCelular(p, 'receita aberta');
     // Registrar 1 porção = 2 ovos no Hoje.
     await p.click('[data-acao=receita-comi]');
+    assert.match(await p.locator('.confirmar').innerText(), /Ovo cozido: 2[\s\S]*estimados/, 'mostra o que vai registrar');
+    await cabeNoCelular(p, 'confirmação do registro');
+    await p.click('[data-acao=receita-confirmar]');
     await p.waitForSelector('[role=status]');
     // Lista de compras: a receita inteira (2 porções = 4 ovos).
     await p.click('[data-acao=receita-comprar]');
@@ -362,7 +370,7 @@ for (const tema of ['light', 'dark']) {
     assert.equal(await p.inputValue('[data-qtd=ovo]'), '2');
     assert.equal(await p.locator('[data-acao=usar-refeicao]:has-text("Omelete do João")').count(), 1);
     // Reabrir: tudo continua salvo.
-    await p.reload();
+    await recarregar(p);
     await p.waitForSelector('.item');
     await aba(p, 'alimentos');
     await p.click('[data-acao=alim-vista][data-v=receitas]');
@@ -416,7 +424,7 @@ test('dados salvos por uma versão anterior continuam iguais', async () => {
     localStorage.setItem('alimentacao:v1', JSON.stringify(e));
     return e;
   });
-  await p.reload();
+  await recarregar(p);
   await p.waitForSelector('.item');
   await aba(p, 'alimentos');
   await p.click('[data-acao=alim-vista][data-v=compras]');

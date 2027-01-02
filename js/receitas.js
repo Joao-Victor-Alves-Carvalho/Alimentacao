@@ -1,6 +1,8 @@
 // Biblioteca de receitas (módulo opcional): lógica pura, sem DOM.
 // Junta as receitas do João (est.receitas) com as prontas (cardapios.js).
-// Quantidades dos ingredientes são da receita inteira; "porcoes" é o rendimento.
+// Quantidades dos ingredientes são da receita inteira. "porcoes" é em quantas
+// porções ela se divide (entra na conta); "rendimento" é texto livre (ex.: "12
+// muffins", "1 forma média") e só informa.
 import { TIPOS, CARDAPIOS } from './cardapios.js';
 import { somarDia } from './calculos.js';
 import { UNIDADES, acharAlimento, chaveProduto, itemDeAlimento, normalizarNome } from './compras.js';
@@ -50,6 +52,7 @@ export function montarReceita(d, alimentos) {
     tipo: TIPOS_RECEITA.some((t) => t.id === d.tipo) ? d.tipo : 'outro',
     tempo: Number(d.tempo) > 0 ? Math.round(Number(d.tempo)) : null,
     porcoes: Number(d.porcoes) > 0 ? Math.max(1, Math.round(Number(d.porcoes))) : 1,
+    rendimento: String(d.rendimento ?? '').trim().slice(0, 40),
     preparo: String(d.preparo ?? '').trim(), etiquetas: lerEtiquetas(d.etiquetas), ingredientes,
   };
 }
@@ -98,6 +101,20 @@ export function ingredientesConhecidos(receitas) {
   for (const r of receitas) for (const x of r.ingredientes) if (!dispensavel(x) && !m.has(chaveProduto(x))) m.set(chaveProduto(x), x.nome);
   return [...m].map(([chave, nome]) => ({ chave, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
+// O que o João escreveu à mão e nenhuma receita usa: guarda o nome no lugar do true.
+export function informarDespensa(despensa, nome, alimentos) {
+  const texto = String(nome ?? '').trim().slice(0, 60);
+  const alimento = acharAlimento(texto, alimentos)?.id;
+  const chave = chaveProduto({ nome: texto, alimento });
+  if (!texto || chave === 'n:') return despensa;
+  return { ...despensa, [chave]: texto };
+}
+export function outrosDaDespensa(despensa, conhecidos, catalogo = {}) {
+  const vistos = new Set(conhecidos.map((x) => x.chave));
+  return Object.keys(despensa ?? {}).filter((k) => despensa[k] && !vistos.has(k))
+    .map((chave) => ({ chave, nome: typeof despensa[chave] === 'string' ? despensa[chave] : catalogo[chave]?.nome ?? chave.replace(/^n:/, '') }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
 // Sugestão: tem pelo menos um ingrediente em casa e faltam no máximo 2.
 export function sugerida(r, despensa) {
   const usa = r.ingredientes.filter((x) => !dispensavel(x)).length;
@@ -131,4 +148,34 @@ export function itensDeCompra(r, porcoes, catalogo, despensa) {
     const comprar = UNIDADES.includes(x.un) && q > 0;
     return { nome: x.nome, ...(x.alimento ? { alimento: x.alimento } : {}), qtd: comprar ? (x.un === 'un' ? Math.ceil(q) : Math.round(q * 100) / 100) : null, un: comprar ? x.un : 'un' };
   });
+}
+
+// Lista única para várias receitas. escolhidas = [{ receita, porcoes }]. Soma o
+// mesmo ingrediente antes de arredondar e separa o que já tem em casa.
+export function comprasDasReceitas(escolhidas, catalogo, despensa) {
+  const somas = new Map(); // alimentoId -> quantidade na unidade dele
+  const soltos = [];
+  const tenho = new Map();
+  for (const { receita, porcoes } of escolhidas) {
+    const falta = new Set(faltam(receita, despensa));
+    for (const x of receita.ingredientes) {
+      if (dispensavel(x)) continue;
+      if (!falta.has(x)) { tenho.set(chaveProduto(x), x.nome); continue; }
+      const a = x.alimento && catalogo[x.alimento];
+      if (a && x.qtd > 0) somas.set(a.id, (somas.get(a.id) ?? 0) + qtdNoAlimento({ ...x, qtd: (x.qtd * porcoes) / receita.porcoes }, a));
+      else soltos.push(...itensDeCompra({ ...receita, ingredientes: [x] }, porcoes, catalogo, null));
+    }
+  }
+  return {
+    itens: [...[...somas].map(([id, q]) => itemDeAlimento(catalogo[id], q)), ...soltos],
+    tenho: [...tenho.values()].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+  };
+}
+
+// ---------- receitas registradas no dia ----------
+// O dia guarda os alimentos somados (como sempre) e, à parte, o que veio de cada
+// receita, para a tela mostrar que são valores estimados e permitir desfazer.
+export function registroDeReceita(r, catalogo, porcoes, agora) {
+  const itens = itensDaReceita(r, catalogo, porcoes);
+  return { id: `rr${agora.toString(36)}`, receita: r.id, nome: r.nome, porcoes, itens, kcal: Math.round(somarDia({ itens }, catalogo).kcal) };
 }

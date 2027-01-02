@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { calcularMetas, somarDia, sugestoes, metaAgua, avaliarCafeina, energiaInstavel } from '../js/calculos.js';
+import { calcularMetas, somarDia, sugestoes, metaAgua, avaliarCafeina, muitoAcucar } from '../js/calculos.js';
 import { CEREBRO, CHAVES, CAFEINA } from '../js/nutrientes.js';
 
 const dados = JSON.parse(readFileSync(new URL('../data/alimentos.json', import.meta.url), 'utf8'));
@@ -34,20 +34,20 @@ test('cafeína: soma, limite de 400 mg e doses tardias', () => {
   assert.ok(CAFEINA.every((c) => c.mg > 0));
 });
 
-test('energia instável: sucrilhos com leite sim, almoço comum não', () => {
+test('açúcares do dia: sucrilhos com leite sim, almoço comum não', () => {
   const cafe = somarDia({ itens: { sucrilhos: 2, 'leite-integral': 1 } }, cat);
-  assert.ok(energiaInstavel(cafe));
+  assert.ok(muitoAcucar(cafe));
   const almoco = somarDia({ itens: { 'arroz-branco': 6, 'feijao-carioca': 2, 'frango-peito': 150 } }, cat);
-  assert.ok(!energiaInstavel(almoco));
+  assert.ok(!muitoAcucar(almoco));
   const lanche = somarDia({ itens: { 'banana-prata': 2, aveia: 3, whey: 1 } }, cat);
-  assert.ok(!energiaInstavel(lanche));
-  assert.ok(!energiaInstavel(somarDia({ itens: {} }, cat)));
+  assert.ok(!muitoAcucar(lanche));
+  assert.ok(!muitoAcucar(somarDia({ itens: {} }, cat)));
 });
 
 test('sugestões começam pelos nutrientes do cérebro', () => {
   const metas = calcularMetas(perfil, 'treino');
   const { lista } = sugestoes(somarDia({ itens: {} }, cat), metas, dados.alimentos);
-  const n = CEREBRO.length;
+  const n = CEREBRO.length; // nenhum deles é suplemento nem ficou sem meta
   assert.ok(lista.slice(0, n).every(({ alvo }) => alvo.cerebro));
   assert.ok(lista.slice(n).every(({ alvo }) => !alvo.cerebro));
 });
