@@ -1,4 +1,17 @@
-# Pacote de validação — Ambrosia v26
+# Pacote de validação — Ambrosia
+
+O trabalho está em dois PRs empilhados, nenhum publicado:
+
+| PR | Branch | Versão | Conteúdo |
+|---|---|---|---|
+| [#32](https://github.com/Joao-Victor-Alves-Carvalho/Alimentacao/pull/32) | `claude/ambrosia` → `main` | v26 | Ambrosia |
+| [#33](https://github.com/Joao-Victor-Alves-Carvalho/Alimentacao/pull/33) | `codex/revisao-ambrosia` → `claude/ambrosia` | v27 | Correções do Codex (`87cc1d7`) |
+
+O HANDOFF completo é o do PR #33. Nesta branch, `docs/HANDOFF.md` voltou ao texto
+de `5e6d021` para os dois se juntarem sem conflito; os resultados da v26 estão aqui.
+Os resultados da v27 estão no HANDOFF do #33.
+
+## Ambrosia v26 (PR #32)
 
 Código validado: commit `5e6d021452591b4379c2644106f2e7b894d391f0`, branch
 `claude/ambrosia`, [PR #32](https://github.com/Joao-Victor-Alves-Carvalho/Alimentacao/pull/32).

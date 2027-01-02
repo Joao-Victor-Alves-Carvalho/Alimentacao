@@ -1,24 +1,8 @@
 # HANDOFF — Ambrosia v26
 
-**Estado:** branch `claude/ambrosia`, enviada ao GitHub,
-[PR #32](https://github.com/Joao-Victor-Alves-Carvalho/Alimentacao/pull/32) aberto, **sem merge**. O João pediu para
+**Estado:** branch `claude/ambrosia`, PR aberto, **sem merge**. O João pediu para
 não mesclar: a `main` publica sozinha. Isto vale acima da autorização geral de
 publicação do `AGENTS.md` até o João liberar este PR.
-
-## Resultados
-
-Último commit com mudança de código ou teste: `5e6d021`. Depois dele, só `docs/`.
-
-- 105 testes unitários; 39 de tela no Chromium e 39 no WebKit; check `testes` do
-  GitHub aprovado.
-- Atualização da v25 publicada sem perda, backup nos dois sentidos, uso sem
-  internet e caches de outros apps intactos, com dados fictícios.
-- Nada foi verificado em iPhone ou Tab S6 Lite reais.
-- Roteiro e comandos: [VALIDACAO.md](VALIDACAO.md).
-
-Se existirem correções feitas pelo Codex em outra máquina ou sessão, elas **não
-estão** nesta branch: até 01/01/2027 não havia nenhuma no GitHub. Devem entrar por
-um PR do Codex com base em `claude/ambrosia`, não na `main`.
 
 ## Onde está cada coisa
 
