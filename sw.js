@@ -3,7 +3,7 @@
 // Ao mudar arquivos do app, aumente VERSAO (e o número igual em js/versao.js).
 // O app hoje se chama Ambrosia, mas o prefixo "alimentacao-v" não muda: é por ele
 // que o app reconhece e limpa só os próprios caches.
-const VERSAO = 'alimentacao-v26';
+const VERSAO = 'alimentacao-v27';
 // Os caches são compartilhados por todos os apps da mesma origem (github.io).
 // Só são deste app os que têm exatamente este formato, usado desde a v1: nunca
 // apague nem leia os outros (ex.: Alexandria).
@@ -64,16 +64,18 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  e.respondWith(
-    fetch(req)
-      .then((resp) => {
-        if (resp.ok) {
-          const copia = resp.clone();
-          caches.open(VERSAO).then((c) => c.put(req, copia));
-        }
-        return resp;
-      })
-      .catch(() => caches.open(VERSAO).then((c) => c.match(req, { ignoreSearch: true }).then((r) => r || c.match('index.html')))),
-  );
+  if (req.method !== 'GET' || !req.url.startsWith(self.registration.scope)) return;
+  const cache = caches.open(VERSAO);
+  const rede = fetch(req);
+  // Mantém o worker vivo durante a gravação, inclusive se a aba fechar.
+  e.waitUntil(rede.then(async (resp) => {
+    if (!resp.ok) return;
+    const copia = resp.clone();
+    await (await cache).put(req, copia);
+  }).catch(() => {}));
+  e.respondWith(rede.catch(async () => {
+    const c = await cache;
+    const salvo = await c.match(req, { ignoreSearch: true });
+    return salvo || (req.mode === 'navigate' && await c.match('index.html')) || Response.error();
+  }));
 });

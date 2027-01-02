@@ -85,3 +85,18 @@ test('as telas não trazem diagnóstico, promessa nem ordem', () => {
     assert.doesNotMatch(telas, proibido);
   }
 });
+
+test('sugestões somadas ao diário respeitam os limites avaliados', () => {
+  const metas = calcularMetas(perfil, 'comum');
+  const tot = { ...zeros(), se: LIMITE_SUPERIOR.se - 1, ca: LIMITE_SUPERIOR.ca - 5 };
+  const { lista, plano } = sugestoes(tot, metas, dados.alimentos);
+  const combinacao = somarDia({ itens: plano }, cat);
+  for (const [k, limite] of Object.entries(LIMITE_SUPERIOR)) {
+    assert.ok(tot[k] + combinacao[k] <= limite);
+    for (const { sugestao: s } of lista) {
+      if (!s) continue;
+      const extra = (s.alimento.n[k] * gramasDe(s.alimento, s.qtd)) / 100;
+      assert.ok(tot[k] + extra <= limite);
+    }
+  }
+});

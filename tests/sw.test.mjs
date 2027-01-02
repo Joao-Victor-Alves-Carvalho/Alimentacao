@@ -36,16 +36,18 @@ function navegador(iniciais = {}) {
   const ouvintes = {};
   const estado = { rede: null, assumiu: false };
   const self = {
-    location: new URL(`${BASE}sw.js`), addEventListener: (t, f) => { ouvintes[t] = f; },
+    registration: { scope: BASE }, addEventListener: (t, f) => { ouvintes[t] = f; },
     skipWaiting: async () => {}, clients: { claim: async () => { estado.assumiu = true; } },
   };
-  runInNewContext(CODIGO, { self, caches, URL, Promise, fetch: async (r) => { if (!estado.rede) throw new TypeError('sem rede'); return estado.rede(r); } });
+  runInNewContext(CODIGO, { self, caches, URL, Promise, Response, fetch: async (r) => { if (!estado.rede) throw new TypeError('sem rede'); return estado.rede(r); } });
   const disparar = async (tipo, extra = {}) => {
-    let espera;
-    ouvintes[tipo]({ ...extra, waitUntil: (p) => { espera = p; }, respondWith: (p) => { espera = p; } });
-    return espera;
+    let resposta;
+    const tarefas = [];
+    ouvintes[tipo]({ ...extra, waitUntil: (p) => tarefas.push(p), respondWith: (p) => { resposta = p; } });
+    await Promise.all(tarefas);
+    return resposta;
   };
-  const pedir = (u) => disparar('fetch', { request: { method: 'GET', url: abs(u) } });
+  const pedir = (u, mode = 'same-origin') => disparar('fetch', { request: { method: 'GET', url: abs(u), mode } });
   return { guardados, estado, disparar, pedir };
 }
 const copia = (guardados, nomes) => nomes.map((n) => [n, guardados.has(n) ? [...guardados.get(n)] : 'APAGADO']);
@@ -72,7 +74,8 @@ test('sem rede, responde só com o próprio cache, mesmo que outro app tenha a m
   await b.disparar('activate');
   assert.equal(await b.pedir('./'), 'novo:./');
   assert.equal(await b.pedir('js/app.js?v=2'), 'novo:js/app.js', 'ignora o que vem depois do "?"');
-  assert.equal(await b.pedir('so-da-alexandria.js'), 'novo:index.html', 'o que não é nosso cai na nossa página inicial');
+  assert.equal((await b.pedir('so-da-alexandria.js')).type, 'error', 'um recurso faltante não recebe HTML');
+  assert.equal(await b.pedir('atalho', 'navigate'), 'novo:index.html', 'somente navegações recebem a página inicial');
 });
 
 test('com rede, guarda a resposta só no próprio cache', async () => {
@@ -81,7 +84,8 @@ test('com rede, guarda a resposta só no próprio cache', async () => {
   const resp = { ok: true, texto: 'da rede', clone() { return this; } };
   b.estado.rede = () => resp;
   assert.equal(await b.pedir('js/app.js'), resp);
-  await new Promise((f) => setTimeout(f));
+  assert.equal(await b.pedir('../Alexandria/livro.txt'), undefined);
+  assert.equal(b.guardados.get(ATUAL).has(new URL('../Alexandria/livro.txt', BASE).href), false);
   assert.equal(b.guardados.get(ATUAL).get(`${BASE}js/app.js`), 'da rede');
   assert.equal(b.guardados.get('alexandria-v1').get(`${BASE}js/app.js`), 'ALHEIO');
 });

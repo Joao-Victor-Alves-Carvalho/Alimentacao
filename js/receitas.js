@@ -79,7 +79,10 @@ export function itensDaReceita(r, catalogo, porcoes = 1) {
     const q = a ? (qtdNoAlimento(x, a) * porcoes) / r.porcoes : 0;
     if (q > 0) itens[a.id] = (itens[a.id] || 0) + q;
   }
-  for (const id of Object.keys(itens)) itens[id] = Math.round(itens[id] * 100) / 100;
+  for (const id of Object.keys(itens)) {
+    const q = Math.round(itens[id] * 100) / 100;
+    if (q) itens[id] = q; else delete itens[id];
+  }
   return itens;
 }
 export const nutrientesPorPorcao = (r, catalogo) => somarDia({ itens: itensDaReceita(r, catalogo) }, catalogo);
@@ -137,6 +140,12 @@ export function filtrar(receitas, f, { despensa = {}, favoritas = {} } = {}) {
 export const etiquetasDe = (receitas) => [...new Set(receitas.flatMap((r) => r.etiquetas))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 // ---------- lista de compras ----------
+function itemLivre(x, q) {
+  // Colher, xícara, pitada: no mercado basta saber o que comprar.
+  const comprar = UNIDADES.includes(x.un) && q > 0;
+  return { nome: x.nome, ...(x.alimento ? { alimento: x.alimento } : {}), qtd: comprar ? (x.un === 'un' ? Math.ceil(q - 1e-9) : Math.round(q * 100) / 100) : null, un: comprar ? x.un : 'un' };
+}
+
 // Ingredientes para N porções como itens de mercado; com despensa, só o que falta.
 // Água e temperos "a gosto" não entram.
 export function itensDeCompra(r, porcoes, catalogo, despensa) {
@@ -144,9 +153,7 @@ export function itensDeCompra(r, porcoes, catalogo, despensa) {
     const a = x.alimento && catalogo[x.alimento];
     const q = (x.qtd * porcoes) / r.porcoes;
     if (a && x.qtd > 0) return itemDeAlimento(a, qtdNoAlimento({ ...x, qtd: q }, a));
-    // Colher, xícara, pitada: no mercado basta saber o que comprar.
-    const comprar = UNIDADES.includes(x.un) && q > 0;
-    return { nome: x.nome, ...(x.alimento ? { alimento: x.alimento } : {}), qtd: comprar ? (x.un === 'un' ? Math.ceil(q) : Math.round(q * 100) / 100) : null, un: comprar ? x.un : 'un' };
+    return itemLivre(x, q);
   });
 }
 
@@ -154,7 +161,7 @@ export function itensDeCompra(r, porcoes, catalogo, despensa) {
 // mesmo ingrediente antes de arredondar e separa o que já tem em casa.
 export function comprasDasReceitas(escolhidas, catalogo, despensa) {
   const somas = new Map(); // alimentoId -> quantidade na unidade dele
-  const soltos = [];
+  const soltos = new Map();
   const tenho = new Map();
   for (const { receita, porcoes } of escolhidas) {
     const falta = new Set(faltam(receita, despensa));
@@ -163,11 +170,17 @@ export function comprasDasReceitas(escolhidas, catalogo, despensa) {
       if (!falta.has(x)) { tenho.set(chaveProduto(x), x.nome); continue; }
       const a = x.alimento && catalogo[x.alimento];
       if (a && x.qtd > 0) somas.set(a.id, (somas.get(a.id) ?? 0) + qtdNoAlimento({ ...x, qtd: (x.qtd * porcoes) / receita.porcoes }, a));
-      else soltos.push(...itensDeCompra({ ...receita, ingredientes: [x] }, porcoes, catalogo, null));
+      else {
+        const chave = JSON.stringify([chaveProduto(x), x.un]);
+        const q = (x.qtd * porcoes) / receita.porcoes;
+        const grupo = soltos.get(chave) ?? { ingrediente: x, qtd: 0 };
+        grupo.qtd += q;
+        soltos.set(chave, grupo);
+      }
     }
   }
   return {
-    itens: [...[...somas].map(([id, q]) => itemDeAlimento(catalogo[id], q)), ...soltos],
+    itens: [...[...somas].map(([id, q]) => itemDeAlimento(catalogo[id], q)), ...[...soltos.values()].map(({ ingrediente, qtd }) => itemLivre(ingrediente, qtd))],
     tenho: [...tenho.values()].sort((a, b) => a.localeCompare(b, 'pt-BR')),
   };
 }

@@ -14,12 +14,12 @@ import {
 
 const CORACAO = 'M12 20s-7-4.6-9-9a4.8 4.8 0 0 1 9-3.4A4.8 4.8 0 0 1 21 11c-2 4.4-9 9-9 9z';
 const LAPIS = 'M5 19V15.5L15.5 5L19 8.5L8.5 19ZM13 7.5L16.5 11';
-export const ESTIMATIVA = 'Valores estimados: soma dos ingredientes do cardápio (tabelas TACO e USDA ou rótulo). Marca, preparo e tamanho da porção mudam o resultado.';
+export const ESTIMATIVA = 'Valores estimados: soma dos ingredientes do cardápio (tabelas TACO e USDA ou rótulo). Marca, preparo e tamanho da porção mudam o resultado. Para medidas em volume, a conta aproxima 1 ml por 1 g.';
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const numTxt = (v) => (v > 0 ? String(Math.round(v * 100) / 100).replace('.', ',') : '');
 
 export function criarCozinha({
-  estado, persistir, render, esc, fmt, num, icone, ICONES, catalogo, ativos, hoje, dataCurta, registrarHoje, seletor, abrirVista,
+  estado, persistir, render, esc, fmt, num, icone, ICONES, catalogo, ativos, hoje, dataCurta, registrarHoje, catalogoRegistro, seletor, abrirVista,
 }) {
   const ui = {
     editItem: null, msgCompras: '', histAberto: false, habAberto: false, habEditar: false, listasAbertas: false, comprados: null,
@@ -239,14 +239,14 @@ export function criarCozinha({
 
   // Mostra exatamente o que vai para o dia, antes de registrar.
   function painelConfirmar(r) {
-    const cat = catalogo();
+    const cat = catalogoRegistro();
     const reg = registroDeReceita(r, cat, ui.comer, Date.now());
     const fora = foraDaConta(r, cat);
     return `<div class="confirmar" role="group" aria-label="Confirmar registro"><strong>Registrar ${fmt(ui.comer)} ${ui.comer > 1 ? 'porções' : 'porção'} em hoje?</strong>
       <ul>${Object.entries(reg.itens).map(([id, q]) => `<li>${esc(cat[id].nome)}: ${fmt(q)} ${cat[id].medida ? esc(q === 1 ? cat[id].medida.nome : cat[id].medida.plural) : 'g'}</li>`).join('')}</ul>
-      <span>≈ ${fmt(reg.kcal)} kcal${fora.length ? ` (sem contar ${esc(fora.join(', ').toLowerCase())})` : ''}</span>
+      <span>${Object.keys(reg.itens).length ? `≈ ${fmt(reg.kcal)} kcal` : 'Sem estimativa disponível'}${fora.length ? ` (sem contar ${esc(fora.join(', ').toLowerCase())})` : ''}</span>
       <span class="estimado">${ESTIMATIVA}</span>
-      <div class="acoes"><button class="btn btn-contorno" data-acao="receita-nao">Cancelar</button><button class="btn btn-primario" data-acao="receita-confirmar">Confirmar registro</button></div></div>`;
+      <div class="acoes"><button class="btn btn-contorno" data-acao="receita-nao">Cancelar</button><button class="btn btn-primario" data-acao="receita-confirmar" ${Object.keys(reg.itens).length ? '' : 'disabled'}>Confirmar registro</button></div></div>`;
   }
 
   function telaReceita(r) {
@@ -424,7 +424,10 @@ export function criarCozinha({
     'receita-nao': () => { ui.confirmar = false; },
     'receita-confirmar': () => {
       const r = receitaDe(ui.receita);
-      registrarHoje(registroDeReceita(r, catalogo(), ui.comer, Date.now()));
+      if (!r) return;
+      const reg = registroDeReceita(r, catalogoRegistro(), ui.comer, Date.now());
+      if (!Object.keys(reg.itens).length) return;
+      registrarHoje(reg);
       ui.confirmar = false;
       ui.msg = `Registrado no Hoje: ${fmt(ui.comer)} ${ui.comer > 1 ? 'porções' : 'porção'} (valores estimados). Dá para desfazer lá.`;
       scrollTo(0, 0);

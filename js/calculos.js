@@ -197,7 +197,7 @@ export const LIMITE_SUPERIOR = { se: 400, zn: 40, fe: 45, cu: 10, vitD: 100, ca:
 // nutricionista. Doces também ficam de fora (achocolatado não é dica de cálcio).
 export const paraSugerir = (alimentos) => alimentos.filter((a) => !['suplementos', 'doces'].includes(a.categoria));
 
-function passoMax(al) {
+function passoMax(al, consumido = {}) {
   const passo = al.medida ? 1 : 10;
   const kcalPorPasso = ((al.n.kcal || 0) * gramasDe(al, passo)) / 100;
   const porKcal = kcalPorPasso > 0 ? Math.floor(MAX_KCAL_SUGESTAO / kcalPorPasso) * passo : Infinity;
@@ -206,17 +206,17 @@ function passoMax(al) {
   const porDia = al.maxDia > 0 ? al.maxDia : Infinity;
   const porLimite = Math.min(...Object.entries(LIMITE_SUPERIOR).map(([k, ul]) => {
     const porPasso = ((al.n[k] || 0) * gramasDe(al, passo)) / 100;
-    return porPasso > 0 ? Math.floor(ul / porPasso) * passo : Infinity;
+    return porPasso > 0 ? Math.floor(Math.max(0, ul - (consumido[k] || 0)) / porPasso) * passo : Infinity;
   }));
   return { passo, max: Math.max(0, Math.min(porKcal, porPeso, porDia, porLimite)) };
 }
 
 // Melhor alimento do cardápio para fechar um nutriente: maior densidade por caloria
 // que feche a meta numa quantidade razoável; se nenhum fechar, o que mais contribui.
-export function sugerirPara(alvo, alimentos) {
+export function sugerirPara(alvo, alimentos, consumido) {
   const cands = alimentos
     .map((al) => {
-      const { passo, max } = passoMax(al);
+      const { passo, max } = passoMax(al, consumido);
       const porUn = (al.n[alvo.k] || 0) * gramasDe(al, 1) / 100;
       if (max < passo || porUn <= 0 || porUn * (al.medida ? 1 : 100) < alvo.meta * 0.05) return null;
       const qtd = Math.max(passo, Math.ceil(alvo.falta / porUn / passo) * passo);
@@ -249,7 +249,7 @@ export function sugestoes(tot, metas, todosAlimentos, prioridade = []) {
     a.cerebro = CEREBRO.includes(a.k);
     a.preferido = prioridade.includes(a.k);
   }
-  const lista = alvos.map((alvo) => ({ alvo, sugestao: sugerirPara(alvo, alimentos) }));
+  const lista = alvos.map((alvo) => ({ alvo, sugestao: sugerirPara(alvo, alimentos, tot) }));
 
   // Plano combinado: resolve do nutriente mais em falta para o menos e, a cada
   // escolha, soma o que ela já cobre dos outros (evita alimentos redundantes).
@@ -259,7 +259,7 @@ export function sugestoes(tot, metas, todosAlimentos, prioridade = []) {
   for (const alvo of ordem) {
     const falta = alvo.meta - acumulado[alvo.k];
     if (falta <= alvo.meta * 0.1) continue;
-    const s = sugerirPara({ ...alvo, falta }, alimentos);
+    const s = sugerirPara({ ...alvo, falta }, alimentos, acumulado);
     if (!s || s.parcial) continue;
     // O total de um alimento no plano respeita o mesmo teto de uma sugestão.
     if ((plano[s.alimento.id] ?? 0) + s.qtd > passoMax(s.alimento).max) continue;

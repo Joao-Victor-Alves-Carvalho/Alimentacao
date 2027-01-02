@@ -293,7 +293,7 @@ function cartaoReceitasDoDia(dia) {
   const rs = dia.receitas ?? [];
   if (!rs.length) return '';
   return `<section class="cartao"><div class="cartao-topo"><h2>Receitas registradas</h2><span class="estimado">valores estimados</span></div>
-    ${rs.map((r) => `<div class="registrada"><span class="item-txt"><strong>${esc(r.nome)}</strong><span class="suave">${fmt(r.porcoes)} ${r.porcoes > 1 ? 'porções' : 'porção'} · ≈ ${fmt(r.kcal)} kcal</span></span>
+    ${rs.map((r) => `<div class="registrada"><span class="item-txt"><strong>${esc(r.nome)}</strong><span class="suave">${fmt(r.porcoes)} ${r.porcoes > 1 ? 'porções' : 'porção'} · ≈ ${fmt(r.kcal)} kcal${r.ajustado ? ' · quantidade ajustada' : ''}</span></span>
       <button class="btn btn-link" data-acao="receita-desfazer" data-id="${esc(r.id)}" aria-label="Desfazer o registro de ${esc(r.nome)}">Desfazer</button></div>`).join('')}
     <span class="suave">Já estão somadas no dia. ${ESTIMATIVA}</span></section>`;
 }
@@ -569,7 +569,7 @@ function telaAnalise() {
   const metas = metasDo(dia);
   const tot = somarDia(dia, catalogo());
   const prio = prioridade();
-  const { lista, plano } = sugestoes(tot, metas, ativos(), prio);
+  const { lista, plano } = sugestoes(tot, metas, ativos().map((a) => dia.base?.[a.id] ?? a), prio);
   const temRegistro = tot.kcal > 0;
   const cat = catalogo();
 
@@ -581,7 +581,7 @@ function telaAnalise() {
   const restam = Math.max(0, metas.kcal - tot.kcal);
 
   const planoHtml = Object.entries(plano).map(([id, q]) => {
-    const a = cat[id];
+    const a = dia.base?.[id] ?? cat[id];
     const p = porcaoInfo(a);
     return `<div class="plano-item"><span>${esc(qtdTxt(a, q))}<br><span class="suave">+${fmt(a.n.kcal * p.fator * (a.medida ? q : q / 100))} kcal</span></span>
       <button class="btn btn-pequeno" data-acao="comer" data-id="${esc(id)}" data-qtd="${q}">Comi</button></div>`;
@@ -945,7 +945,7 @@ const academia = criarAcademia({
 // Módulos opcionais Receitas e Lista de compras vivem em cozinha-tela.js.
 const cozinha = criarCozinha({
   estado: () => est, persistir, render: () => render(), esc, fmt, num, icone, ICONES, catalogo, ativos, dataCurta,
-  hoje: () => chaveData(), registrarHoje, seletor: seletorAlimentos,
+  hoje: () => chaveData(), registrarHoje, catalogoRegistro, seletor: seletorAlimentos,
   abrirVista: (v) => { ui.alimVista = v; scrollTo(0, 0); },
 });
 const TELAS = {
@@ -985,6 +985,13 @@ function aplicarQtd(id, qtd, alimento) {
     delete d.base[id];
   }
 }
+// Se o alimento já entrou no dia, novas quantidades usam a mesma medida e
+// tabela desse primeiro registro, inclusive na confirmação da receita.
+function catalogoRegistro() {
+  const cat = catalogo();
+  const base = diaDe(ui.hoje).base ?? {};
+  return Object.fromEntries(Object.entries(cat).map(([id, a]) => [id, base[id] ?? a]));
+}
 // Soma uma receita (registroDeReceita) ao dia de hoje, qualquer que seja o dia
 // aberto, e guarda o registro para identificar como estimativa e poder desfazer.
 function registrarHoje(reg) {
@@ -997,7 +1004,24 @@ function registrarHoje(reg) {
   persistir();
 }
 function setQtd(id, qtd) {
+  const dia = diaDe(ui.dia);
   aplicarQtd(id, qtd);
+  if (dia.receitas?.length) {
+    // Quando o total é reduzido, retire primeiro o que foi anotado à parte.
+    // Se a redução atingir receitas, desconte dos registros mais recentes.
+    const registradas = dia.receitas.reduce((soma, r) => soma + (Number(r.itens?.[id]) || 0), 0);
+    let excesso = registradas - (Number(dia.itens[id]) || 0);
+    for (const r of [...dia.receitas].reverse()) {
+      const anterior = Number(r.itens?.[id]) || 0;
+      if (excesso < 0.005 || !anterior) continue;
+      const restante = Math.max(0, Math.round((anterior - excesso) * 100) / 100);
+      if (restante) r.itens[id] = restante; else delete r.itens[id];
+      excesso -= anterior - restante;
+      r.kcal = Math.round(somarDia({ itens: r.itens, base: dia.base }, catalogo()).kcal);
+      r.ajustado = true;
+    }
+    dia.receitas = dia.receitas.filter((r) => Object.keys(r.itens ?? {}).length);
+  }
   persistir();
   render();
 }
@@ -1167,7 +1191,7 @@ const ACOES = {
   'pronto-confirmar': (el) => {
     const c = CARDAPIOS.find((x) => x.id === el.dataset.id);
     if (!c) return;
-    registrarHoje(registroDeReceita(receitaPronta(c, catalogo()), catalogo(), 1, Date.now()));
+    registrarHoje(registroDeReceita(receitaPronta(c, catalogo()), catalogoRegistro(), 1, Date.now()));
     ui.prontoConfirmar = null;
     ui.prontoComi = c.id; // mostra a confirmação no cartão
   },
@@ -1271,7 +1295,12 @@ document.addEventListener('change', async (e) => {
   else if (el.id === 'arquivo-backup' && el.files?.[0]) {
     try {
       const novo = importar(await el.files[0].text());
-      if (confirm('Substituir os dados deste aparelho pelos do backup?')) { est = novo; persistir(); aplicarTema(); render(); }
+      if (confirm('Substituir os dados deste aparelho pelos do backup?')) {
+        if (!salvar(novo)) throw new Error('Não foi possível salvar o backup no aparelho. Os dados anteriores foram mantidos.');
+        est = novo;
+        aplicarTema();
+        render();
+      }
     } catch (err) { alert(err.message || 'Arquivo inválido.'); }
     el.value = '';
   }

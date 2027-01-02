@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { VERSAO_APP } from '../../js/versao.js';
 import { servir } from './servidor.mjs';
 import { APARELHOS, NAVEGADOR, RAIZ, dadosFicticios, extrairV25, instalarAtual, motor, recarregar } from './apoio.mjs';
 
@@ -79,7 +80,7 @@ test('v25 publicada → Ambrosia: mesmos registros, backup nos dois sentidos, of
   });
   await controlada(p);
   assert.equal(await p.inputValue('#busca-alimento'), 'batat', 'não recarrega sozinho');
-  assert.deepEqual(await p.evaluate(() => caches.keys()), ['alimentacao-v26']);
+  assert.deepEqual(await p.evaluate(() => caches.keys()), [`alimentacao-v${VERSAO_APP}`]);
   await recarregar(p);
   await p.waitForSelector('.item');
   assert.equal(await p.title(), 'Ambrosia');
@@ -142,6 +143,19 @@ test('v25 publicada → Ambrosia: mesmos registros, backup nos dois sentidos, of
   await importar('ruim.json', '{"x":1}');
   assert.match(avisos.at(-1), /não é um backup/);
   assert.deepEqual(await ler(q), importado, 'arquivo inválido não mexe em nada');
+  await q.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function () {
+      Storage.prototype.setItem = setItem;
+      throw new DOMException('Espaço fictício esgotado', 'QuotaExceededError');
+    };
+  });
+  await importar('sem-espaco.json', backupNovo.texto);
+  assert.match(avisos.at(-1), /Não foi possível salvar o backup/);
+  assert.deepEqual(await ler(q), importado, 'falha ao gravar mantém o backup anterior');
+  await aba(q, 'alimentos');
+  await q.click('[data-acao=alim-vista][data-v=compras]');
+  assert.doesNotMatch(await q.innerText('#conteudo'), /Modelo fictício|\bSal\b/);
   await importar('novo.json', backupNovo.texto);
   assert.deepEqual(await ler(q), novo, 'ida e volta idêntica');
   await ctx2.close();
@@ -331,6 +345,24 @@ test('receitas: lista de compras de várias, sem o que tem em casa; registro com
   assert.equal(await p.locator('.cartao:has-text("Receitas registradas")').count(), 0);
   assert.deepEqual(erros, []);
   await ctx.close();
+});
+
+test('corrigir a quantidade da receita e desfazer preserva o que foi anotado depois', async (t) => {
+  const { p, ctx } = await abrir();
+  t.after(() => ctx.close());
+  await vista(p, 'receitas');
+  await p.click('[data-acao=receita-abrir][data-id=pronto-crepioca]');
+  await p.click('[data-acao=receita-comi]');
+  await p.click('[data-acao=receita-confirmar]');
+  await aba(p, 'hoje');
+  const ovo = p.locator('[data-qtd=ovo]');
+  await ovo.fill('0,5');
+  await ovo.press('Enter');
+  assert.equal(await ovo.inputValue(), '0,5');
+  assert.match(await p.innerText('.registrada'), /quantidade ajustada/);
+  await p.click('[data-acao=mais][data-id=ovo]');
+  await p.click('[data-acao=receita-desfazer]');
+  assert.equal(await ovo.inputValue(), '1');
 });
 
 test('saúde: exame só fica guardado, suplemento não é sugerido e lembrete pode ser desligado', async () => {
